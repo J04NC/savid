@@ -124,17 +124,13 @@
         fd.append('factura_codi_docu', item.facturaCodiDocu);
         fd.append('factura_nume_docu', item.facturaNumeDocu);
 
-        try {
-            var r = await fetch('?url=sihos/cruceEliminarPortionDetaPlan', {
-                method: 'POST',
-                body: fd,
-                credentials: 'same-origin',
-            });
-            var j = await r.json();
-            return { ok: !!j.ok, message: j.message || (j.ok ? 'Listo' : 'Error') };
-        } catch (e) {
-            return { ok: false, message: 'Error de conexión.' };
-        }
+        var res = await fetchJsonSafe('?url=sihos/cruceEliminarPortionDetaPlan', {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+        });
+        var j = res.data;
+        return { ok: !!(j && j.ok), message: (j && (j.message || (j.ok ? 'Listo' : 'Error'))) || res.message };
     }
 
     btnIniciar.addEventListener('click', async function () {

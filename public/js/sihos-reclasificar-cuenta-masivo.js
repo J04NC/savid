@@ -137,17 +137,13 @@
         fd.append('nume_docu', item.numeDocu);
         fd.append('cuenta_destino', cuentaDestino);
 
-        try {
-            var r = await fetch('?url=sihos/cruceReclasificarCuentaVigenciaAnterior', {
-                method: 'POST',
-                body: fd,
-                credentials: 'same-origin',
-            });
-            var j = await r.json();
-            return { ok: !!j.ok, message: j.message || (j.ok ? 'Listo' : 'Error') };
-        } catch (e) {
-            return { ok: false, message: 'Error de conexión.' };
-        }
+        var res = await fetchJsonSafe('?url=sihos/cruceReclasificarCuentaVigenciaAnterior', {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+        });
+        var j = res.data;
+        return { ok: !!(j && j.ok), message: (j && (j.message || (j.ok ? 'Listo' : 'Error'))) || res.message };
     }
 
     btnIniciar.addEventListener('click', async function () {
