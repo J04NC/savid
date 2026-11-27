@@ -399,26 +399,20 @@ form.addEventListener("submit", function(e) {
     btn.disabled = true;
     btn.innerHTML = "💾 Guardando...";
 
-    fetch("?url=rol/permisos&id=<?= (int)$rolId ?>", {
+    fetchJsonSafe("?url=rol/permisos&id=<?= (int)$rolId ?>", {
         method: "POST",
         body: new FormData(this)
     })
-    .then(r => r.json())
-    .then(data => {
+    .then(res => {
         btn.disabled = false;
         btn.innerHTML = txt;
 
-        if (data.success) {
+        if (res.ok) {
             alert("✅ Permisos guardados correctamente");
             closeModalGod();
         } else {
-            alert("❌ Error guardando permisos");
+            alert("❌ " + (res.message || "Error guardando permisos"));
         }
-    })
-    .catch(() => {
-        btn.disabled = false;
-        btn.innerHTML = txt;
-        alert("❌ Error de conexión");
     });
 });
 

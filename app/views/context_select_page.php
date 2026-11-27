@@ -20,6 +20,7 @@
 </div>
 
 <script src="/js/login.js?v=<?= (int)@filemtime(BASE_PATH . '/public/js/login.js') ?>"></script>
+<script src="/js/fetch-safe.js?v=<?= (int)@filemtime(BASE_PATH . '/public/js/fetch-safe.js') ?>"></script>
 
 <script nonce="<?= CspNonceService::value() ?>">
 (function () {
@@ -43,16 +44,14 @@
 
         const fd = new FormData(form);
 
-        fetch("?url=context/cambiarSede", { method: "POST", body: fd })
-            .then(r => r.json())
-            .then(data => {
-                if (data.success) {
-                    window.location.href = data.redirect_url || "?url=dashboard";
+        fetchJsonSafe("?url=context/cambiarSede", { method: "POST", body: fd })
+            .then(res => {
+                if (res.ok && res.data) {
+                    window.location.href = res.data.redirect_url || "?url=dashboard";
                 } else {
-                    alert(data.error || "No se pudo guardar la selección.");
+                    alert(res.message || "No se pudo guardar la selección.");
                 }
-            })
-            .catch(() => alert("Error de conexión."));
+            });
     });
 })();
 </script>

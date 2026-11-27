@@ -214,25 +214,19 @@ form.addEventListener('submit', function (e) {
     btn.disabled = true;
     btn.innerHTML = '💾 Guardando...';
 
-    fetch('?url=usuario/saveRoles/<?= (int)$usuario['id'] ?>', {
+    fetchJsonSafe('?url=usuario/saveRoles/<?= (int)$usuario['id'] ?>', {
         method: 'POST',
         body: new FormData(this)
     })
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
+    .then(function (res) {
         btn.disabled = false;
         btn.innerHTML = txt;
-        if (data.success) {
+        if (res.ok) {
             alert('✅ Roles guardados correctamente');
             closeModalGod();
         } else {
-            alert('❌ ' + (data.message || 'No se pudo guardar'));
+            alert('❌ ' + (res.message || 'No se pudo guardar'));
         }
-    })
-    .catch(function () {
-        btn.disabled = false;
-        btn.innerHTML = txt;
-        alert('❌ Error de conexión');
     });
 });
 })();

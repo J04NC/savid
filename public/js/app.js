@@ -521,23 +521,19 @@ function bindContextForm() {
             return;
         }
 
-        fetch("?url=context/cambiarSede", {
+        fetchJsonSafe("?url=context/cambiarSede", {
             method: "POST",
             body: new FormData(form)
         })
-        .then(r => r.json())
-        .then(data => {
+        .then(res => {
 
-            if (data.success) {
+            if (res.ok && res.data) {
                 closeModalGod();
-                window.location.href = data.redirect_url || "?url=dashboard";
+                window.location.href = res.data.redirect_url || "?url=dashboard";
             } else {
-                alert(data.error || "No se pudo guardar");
+                alert(res.message || "No se pudo guardar");
             }
 
-        })
-        .catch(() => {
-            alert("Error de conexión");
         });
 
     };

@@ -194,15 +194,15 @@ form.addEventListener("submit", function(e) {
     btn.disabled = true;
     btn.innerHTML = "💾 Guardando...";
 
-    fetch("?url=usuario/empresa_sede/<?= (int)$usuario['id'] ?>", {
+    fetchJsonSafe("?url=usuario/empresa_sede/<?= (int)$usuario['id'] ?>", {
         method: "POST",
         body: new FormData(this)
     })
-    .then(r => r.json())
-    .then(data => {
+    .then(res => {
         btn.disabled = false;
         btn.innerHTML = txt;
-        if (data.success) {
+        const data = res.data;
+        if (res.ok && data) {
             const lost = !!data.lost_visibility;
             alert((lost ? "ℹ " : "✅ ") + (data.message || "Empresas y sedes guardadas"));
             closeModalGod();
@@ -218,13 +218,8 @@ form.addEventListener("submit", function(e) {
                 }
             }
         } else {
-            alert("❌ " + (data.message || "No se pudo guardar"));
+            alert("❌ " + (res.message || "No se pudo guardar"));
         }
-    })
-    .catch(() => {
-        btn.disabled = false;
-        btn.innerHTML = txt;
-        alert("❌ Error de conexión");
     });
 });
 })();
