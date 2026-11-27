@@ -176,13 +176,9 @@
             var fd = new FormData();
             fd.append('empresa_id', empresaIdActual());
             fd.append('id', cb.getAttribute('data-id'));
-            try {
-                var r = await fetch('?url=sihos/interfazLaboratorioProcesarResultado', { method: 'POST', body: fd, credentials: 'same-origin' });
-                var j = await r.json();
-                return { ok: !!j.ok, message: j.message, etiqueta: 'id ' + cb.getAttribute('data-id') };
-            } catch (e) {
-                return { ok: false, message: 'Error de conexión.', etiqueta: 'id ' + cb.getAttribute('data-id') };
-            }
+            var res = await fetchJsonSafe('?url=sihos/interfazLaboratorioProcesarResultado', { method: 'POST', body: fd, credentials: 'same-origin' });
+            var j = res.data;
+            return { ok: !!(j && j.ok), message: (j && j.message) || res.message, etiqueta: 'id ' + cb.getAttribute('data-id') };
         },
     });
 
@@ -201,13 +197,9 @@
                 fd.append(nombresPost[idx], cb.getAttribute('data-' + campo) || '');
             });
             var etiqueta = cb.getAttribute('data-cons-admi') + '-' + cb.getAttribute('data-cons-orde') + '-' + cb.getAttribute('data-item');
-            try {
-                var r = await fetch('?url=sihos/interfazLaboratorioProcesarSolicitud', { method: 'POST', body: fd, credentials: 'same-origin' });
-                var j = await r.json();
-                return { ok: !!j.ok, message: j.message, etiqueta: etiqueta };
-            } catch (e) {
-                return { ok: false, message: 'Error de conexión.', etiqueta: etiqueta };
-            }
+            var res = await fetchJsonSafe('?url=sihos/interfazLaboratorioProcesarSolicitud', { method: 'POST', body: fd, credentials: 'same-origin' });
+            var j = res.data;
+            return { ok: !!(j && j.ok), message: (j && j.message) || res.message, etiqueta: etiqueta };
         },
     });
 
@@ -270,14 +262,10 @@
             fd.append('codi_prue', prue);
             fd.append('analito', analito);
 
-            try {
-                var r = await fetch('?url=sihos/interfazLaboratorioHomologacionEliminar', { method: 'POST', body: fd, credentials: 'same-origin' });
-                var j = await r.json();
-                if (!j.ok) { window.alert(j.message || 'No se pudo eliminar.'); return; }
-                window.location.reload();
-            } catch (e) {
-                window.alert('Error de conexión.');
-            }
+            var res = await fetchJsonSafe('?url=sihos/interfazLaboratorioHomologacionEliminar', { method: 'POST', body: fd, credentials: 'same-origin' });
+            var j = res.data;
+            if (!j || !j.ok) { window.alert((j && j.message) || res.message || 'No se pudo eliminar.'); return; }
+            window.location.reload();
         });
 
         if (btnGuardar) {
@@ -302,21 +290,15 @@
                 fd.append('analito_anterior', homoAnalitoAnterior.value);
 
                 btnGuardar.disabled = true;
-                try {
-                    var r = await fetch('?url=sihos/interfazLaboratorioHomologacionGuardar', { method: 'POST', body: fd, credentials: 'same-origin' });
-                    var j = await r.json();
-                    if (!j.ok) {
-                        homoError.textContent = j.message || 'No se pudo guardar.';
-                        homoError.hidden = false;
-                        btnGuardar.disabled = false;
-                        return;
-                    }
-                    window.location.reload();
-                } catch (e) {
-                    homoError.textContent = 'Error de conexión.';
+                var res = await fetchJsonSafe('?url=sihos/interfazLaboratorioHomologacionGuardar', { method: 'POST', body: fd, credentials: 'same-origin' });
+                var j = res.data;
+                if (!j || !j.ok) {
+                    homoError.textContent = (j && j.message) || res.message || 'No se pudo guardar.';
                     homoError.hidden = false;
                     btnGuardar.disabled = false;
+                    return;
                 }
+                window.location.reload();
             });
         }
     }

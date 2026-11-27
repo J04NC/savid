@@ -214,19 +214,16 @@
         modal.classList.remove('hidden');
 
         var params = new URLSearchParams({ empresa_id: empresaId, codi_docu: codiDocu, nume_docu: numeDocu });
-        fetch('?url=sihos/cruceAuditarReferencias&' + params.toString(), { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (!j.ok) {
-                    status.textContent = j.message || 'No se pudo consultar.';
+        fetchJsonSafe('?url=sihos/cruceAuditarReferencias&' + params.toString(), { credentials: 'same-origin' })
+            .then(function (res) {
+                var j = res.data;
+                if (!j || !j.ok) {
+                    status.textContent = (j && j.message) || res.message || 'No se pudo consultar.';
                     return;
                 }
                 status.textContent = '';
                 render(j);
                 contenido.hidden = false;
-            })
-            .catch(function () {
-                status.textContent = 'Error de conexión.';
             });
     }
 
