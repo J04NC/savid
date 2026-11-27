@@ -1093,15 +1093,15 @@ function initCrudEmpresaRepresentanteLookup() {
         url.searchParams.set("url", "empresa/searchRepresentante");
         url.searchParams.set("q", q);
 
-        fetch(url.toString(), { credentials: "same-origin" })
-            .then(r => r.json())
-            .then(data => {
+        fetchJsonSafe(url.toString(), { credentials: "same-origin" })
+            .then(res => {
+                const data = res.data;
                 dd.innerHTML = "";
                 if (!data || !data.ok || !Array.isArray(data.items) || data.items.length === 0) {
                     dd.hidden = false;
                     const li = document.createElement("li");
                     li.className = "crud-catalog-hint";
-                    li.textContent = "Sin resultados.";
+                    li.textContent = data ? "Sin resultados." : (res.message || "Sin resultados.");
                     dd.appendChild(li);
                     return;
                 }
@@ -1122,14 +1122,6 @@ function initCrudEmpresaRepresentanteLookup() {
                     dd.appendChild(li);
                 });
                 dd.hidden = false;
-            })
-            .catch(function () {
-                dd.innerHTML = "";
-                dd.hidden = false;
-                const li = document.createElement("li");
-                li.className = "crud-catalog-hint";
-                li.textContent = "Error de conexión.";
-                dd.appendChild(li);
             });
     };
 
