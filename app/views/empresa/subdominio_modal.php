@@ -76,23 +76,18 @@ $endpoint = '?url=empresa/subdominio/' . $empresaId;
         const fd = new FormData();
         fd.append("subdominio", valor);
 
-        fetch(endpoint, { method: "POST", body: fd, credentials: "same-origin" })
-            .then(r => r.json())
-            .then(data => {
+        fetchJsonSafe(endpoint, { method: "POST", body: fd, credentials: "same-origin" })
+            .then(res => {
                 crearBtn.disabled = false;
                 crearBtn.innerHTML = original;
-                if (!data || !data.success) {
-                    setFeedback((data && data.error) || "No se pudo crear el subdominio.", true);
+                const data = res.data;
+                if (!res.ok || !data) {
+                    setFeedback((data && data.error) || res.message || "No se pudo crear el subdominio.", true);
                     return;
                 }
                 setFeedback(data.message || "Subdominio creado.");
                 crearBtn.remove();
                 input.setAttribute("readonly", "readonly");
-            })
-            .catch(() => {
-                crearBtn.disabled = false;
-                crearBtn.innerHTML = original;
-                setFeedback("Error de conexión.", true);
             });
     });
 })();

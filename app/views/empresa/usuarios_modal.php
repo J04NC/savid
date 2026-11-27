@@ -89,8 +89,8 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin']) || (int)($_SESSION['rol_id']
         const fd = new FormData();
         fd.append("_action", action);
         Object.keys(payload || {}).forEach(k => fd.append(k, payload[k]));
-        return fetch(endpoint, { method: "POST", body: fd, credentials: "same-origin" })
-            .then(r => r.json());
+        return fetchJsonSafe(endpoint, { method: "POST", body: fd, credentials: "same-origin" })
+            .then(res => res.ok ? res.data : { success: false, message: res.message });
     }
 
     function renderSearchResults(options) {
@@ -179,8 +179,7 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin']) || (int)($_SESSION['rol_id']
                     return;
                 }
                 renderSearchResults(data.options || []);
-            })
-            .catch(() => setFeedback("Error de conexión.", true));
+            });
     }
 
     searchBtn.addEventListener("click", doSearch);
@@ -207,10 +206,6 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin']) || (int)($_SESSION['rol_id']
                 setFeedback(data.message || "Usuario vinculado.");
                 renderUsuariosTable(data.usuarios || []);
                 doSearch();
-            })
-            .catch(() => {
-                setFeedback("Error de conexión.", true);
-                btn.disabled = false;
             });
     });
 
@@ -242,10 +237,6 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin']) || (int)($_SESSION['rol_id']
                     setFeedback(data.message || "Vínculo eliminado.");
                     renderUsuariosTable(data.usuarios || []);
                     doSearch();
-                })
-                .catch(() => {
-                    btnDelete.disabled = false;
-                    setFeedback("Error de conexión.", true);
                 });
             return;
         }
@@ -272,10 +263,6 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin']) || (int)($_SESSION['rol_id']
                 }
                 setFeedback(data.message || "Estado actualizado.");
                 renderUsuariosTable(data.usuarios || []);
-            })
-            .catch(() => {
-                btnToggle.disabled = false;
-                setFeedback("Error de conexión.", true);
             });
     });
 })();

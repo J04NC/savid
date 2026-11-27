@@ -254,22 +254,17 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin'])
             fd.append("sede_id", row.dataset.sedeId);
 
             btnDelete.disabled = true;
-            fetch("?url=empresa/sedes/" + empresaId, { method: "POST", body: fd })
-                .then(r => r.json())
-                .then(data => {
+            fetchJsonSafe("?url=empresa/sedes/" + empresaId, { method: "POST", body: fd })
+                .then(res => {
                     btnDelete.disabled = false;
-                    if (data.success) {
-                        renderRows(data.sedes || []);
+                    if (res.ok && res.data) {
+                        renderRows(res.data.sedes || []);
                         if (parseInt(fields.sede_id.value, 10) === parseInt(row.dataset.sedeId, 10)) {
                             resetForm();
                         }
                     } else {
-                        alert("❌ " + (data.message || "No se pudo eliminar"));
+                        alert("❌ " + (res.message || "No se pudo eliminar"));
                     }
-                })
-                .catch(() => {
-                    btnDelete.disabled = false;
-                    alert("❌ Error de conexión");
                 });
             return;
         }
@@ -287,22 +282,17 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin'])
             fd.append("sede_id", row.dataset.sedeId);
 
             btnToggle.disabled = true;
-            fetch("?url=empresa/sedes/" + empresaId, { method: "POST", body: fd })
-                .then(r => r.json())
-                .then(data => {
+            fetchJsonSafe("?url=empresa/sedes/" + empresaId, { method: "POST", body: fd })
+                .then(res => {
                     btnToggle.disabled = false;
-                    if (data.success) {
-                        renderRows(data.sedes || []);
+                    if (res.ok && res.data) {
+                        renderRows(res.data.sedes || []);
                         if (parseInt(fields.sede_id.value, 10) === parseInt(row.dataset.sedeId, 10)) {
                             resetForm();
                         }
                     } else {
-                        alert("❌ " + (data.message || "No se pudo cambiar el estado"));
+                        alert("❌ " + (res.message || "No se pudo cambiar el estado"));
                     }
-                })
-                .catch(() => {
-                    btnToggle.disabled = false;
-                    alert("❌ Error de conexión");
                 });
         }
     });
@@ -315,26 +305,21 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin'])
         submitBtn.disabled = true;
         submitBtn.textContent = "Guardando…";
 
-        fetch("?url=empresa/sedes/" + empresaId, {
+        fetchJsonSafe("?url=empresa/sedes/" + empresaId, {
             method: "POST",
             body: new FormData(form),
         })
-            .then(r => r.json())
-            .then(data => {
+            .then(res => {
                 submitBtn.disabled = false;
                 submitBtn.textContent = txt;
-                if (data.success) {
+                const data = res.data;
+                if (res.ok && data) {
                     renderRows(data.sedes || []);
                     resetForm();
                 } else {
-                    if (data.errors) showErrors(data.errors);
-                    alert("❌ " + (data.message || "No se pudo guardar"));
+                    if (data && data.errors) showErrors(data.errors);
+                    alert("❌ " + (res.message || "No se pudo guardar"));
                 }
-            })
-            .catch(() => {
-                submitBtn.disabled = false;
-                submitBtn.textContent = txt;
-                alert("❌ Error de conexión");
             });
     });
 })();

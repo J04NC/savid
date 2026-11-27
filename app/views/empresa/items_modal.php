@@ -99,44 +99,22 @@ $endpoint = '?url=empresa/items/' . $empresaId;
         const fd = new FormData();
         itemIds.forEach(id => fd.append("item_ids[]", id));
 
-        fetch(endpoint, {
+        fetchJsonSafe(endpoint, {
             method: "POST",
             body: fd,
             credentials: "same-origin",
             headers: { "ngrok-skip-browser-warning": "true" }
         })
-            .then(r => {
-                if (r.status === 403) {
-                    throw new Error("SESSION_OR_TOKEN");
-                }
-                return r.text().then(text => {
-                    try {
-                        return JSON.parse(text);
-                    } catch (e) {
-                        const preview = text.replace(/\s+/g, " ").trim().slice(0, 120);
-                        throw new Error("BAD_JSON: " + preview);
-                    }
-                });
-            })
-            .then(data => {
+            .then(res => {
                 guardarBtn.disabled = false;
                 guardarBtn.innerHTML = original;
-                if (!data || !data.success) {
-                    setFeedback(data && data.message ? data.message : "No se pudo guardar.", true);
+                if (res.ok) {
+                    setFeedback("Ítems habilitados guardados. Los usuarios de esta empresa verán el cambio en su próxima acción.");
                     return;
                 }
-                setFeedback("Ítems habilitados guardados. Los usuarios de esta empresa verán el cambio en su próxima acción.");
-            })
-            .catch(err => {
-                guardarBtn.disabled = false;
-                guardarBtn.innerHTML = original;
-                const errMsg = err && err.message ? err.message : "";
-                let msg = "Error de conexión.";
-                if (errMsg === "SESSION_OR_TOKEN") {
-                    msg = "Tu sesión o el token de seguridad expiró. Recarga la página completa (no solo el modal) e intenta de nuevo.";
-                } else if (errMsg.indexOf("BAD_JSON:") === 0) {
-                    msg = "Respuesta inesperada del servidor: " + errMsg.slice("BAD_JSON:".length).trim();
-                }
+                const msg = res.expired
+                    ? "Tu sesión o el token de seguridad expiró. Recarga la página completa (no solo el modal) e intenta de nuevo."
+                    : (res.message || "No se pudo guardar.");
                 setFeedback(msg, true);
             });
     });
