@@ -73,15 +73,15 @@
             }
         });
 
-        fetch('?url=sihos/nominaPlanillaIntegradaAplicar', {
+        fetchJsonSafe('?url=sihos/nominaPlanillaIntegradaAplicar', {
             method: 'POST',
             body: fd,
             credentials: 'same-origin',
         })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (!j.ok) {
-                    setStatus(j.error || 'No se pudo aplicar.');
+            .then(function (res) {
+                const j = res.data;
+                if (!j || !j.ok) {
+                    setStatus((j && j.error) || res.message || 'No se pudo aplicar.');
                     setBtnsDisabled(false);
                     return;
                 }
@@ -110,10 +110,6 @@
                 });
 
                 setStatus(exitos + ' aplicada(s), ' + rechazos + ' rechazada(s).');
-                setBtnsDisabled(false);
-            })
-            .catch(function () {
-                setStatus('Error de conexión.');
                 setBtnsDisabled(false);
             })
             .finally(function () {

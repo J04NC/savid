@@ -55,23 +55,19 @@
         fd.append('codi_docu', pending.codiDocu);
         fd.append('nume_docu', pending.numeDocu);
 
-        fetch('?url=sihos/cruceEliminarDetaPlan', {
+        fetchJsonSafe('?url=sihos/cruceEliminarDetaPlan', {
             method: 'POST',
             body: fd,
             credentials: 'same-origin',
         })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                status.textContent = j.message || (j.ok ? 'Listo' : 'Error');
-                if (j.ok) {
+            .then(function (res) {
+                const j = res.data;
+                status.textContent = j ? (j.message || (j.ok ? 'Listo' : 'Error')) : res.message;
+                if (j && j.ok) {
                     setTimeout(function () { window.location.reload(); }, 1500);
                 } else {
                     btnConfirmar.disabled = false;
                 }
-            })
-            .catch(function () {
-                status.textContent = 'Error de conexión.';
-                btnConfirmar.disabled = false;
             });
     });
 })();

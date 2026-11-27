@@ -11,17 +11,13 @@
         btn.disabled = true;
         status.textContent = 'Probando…';
 
-        fetch('?url=sihos/configProbar&empresa_id=' + encodeURIComponent(empresaId), {
+        fetchJsonSafe('?url=sihos/configProbar&empresa_id=' + encodeURIComponent(empresaId), {
             method: 'POST',
             credentials: 'same-origin',
         })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                status.textContent = j.message || (j.ok ? 'Listo' : 'Error');
-                btn.disabled = false;
-            })
-            .catch(function () {
-                status.textContent = 'Error de conexión.';
+            .then(function (res) {
+                const j = res.data;
+                status.textContent = j ? (j.message || (j.ok ? 'Listo' : 'Error')) : res.message;
                 btn.disabled = false;
             });
     });

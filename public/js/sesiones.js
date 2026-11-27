@@ -16,22 +16,18 @@
 
         btn.disabled = true;
 
-        fetch('?url=sesiones/cerrar/' + encodeURIComponent(sesionId), {
+        fetchJsonSafe('?url=sesiones/cerrar/' + encodeURIComponent(sesionId), {
             method: 'POST',
             credentials: 'same-origin',
         })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (!j.ok) {
-                    alert(j.error || 'No se pudo cerrar la sesión.');
+            .then(function (res) {
+                const j = res.data;
+                if (!j || !j.ok) {
+                    alert((j && j.error) || res.message || 'No se pudo cerrar la sesión.');
                     btn.disabled = false;
                     return;
                 }
                 location.reload();
-            })
-            .catch(function () {
-                alert('Error de conexión.');
-                btn.disabled = false;
             });
     });
 })();

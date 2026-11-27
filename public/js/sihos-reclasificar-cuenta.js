@@ -77,25 +77,20 @@
             savidMostrarCargando('Reclasificando en SIHOS, no cierre esta ventana…', true);
         }
 
-        fetch('?url=sihos/cruceReclasificarCuentaVigenciaAnterior', {
+        fetchJsonSafe('?url=sihos/cruceReclasificarCuentaVigenciaAnterior', {
             method: 'POST',
             body: fd,
             credentials: 'same-origin',
         })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                status.textContent = j.message || (j.ok ? 'Listo' : 'Error');
-                if (j.ok) {
+            .then(function (res) {
+                const j = res.data;
+                status.textContent = j ? (j.message || (j.ok ? 'Listo' : 'Error')) : res.message;
+                if (j && j.ok) {
                     setTimeout(function () { window.location.reload(); }, 1500);
                 } else {
                     actualizarBotonConfirmar();
                     if (typeof savidOcultarCargando === 'function') savidOcultarCargando();
                 }
-            })
-            .catch(function () {
-                status.textContent = 'Error de conexión.';
-                actualizarBotonConfirmar();
-                if (typeof savidOcultarCargando === 'function') savidOcultarCargando();
             });
     });
 })();
