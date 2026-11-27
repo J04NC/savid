@@ -56,15 +56,15 @@
             fd.append('seleccion[' + i + '][suma_esperada]', chk.dataset.sumaEsperada);
         });
 
-        fetch('?url=sihos/nominaPilaCorreccionAplicar', {
+        fetchJsonSafe('?url=sihos/nominaPilaCorreccionAplicar', {
             method: 'POST',
             body: fd,
             credentials: 'same-origin',
         })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (!j.ok) {
-                    status.textContent = j.error || 'No se pudo aplicar.';
+            .then(function (res) {
+                const j = res.data;
+                if (!j || !j.ok) {
+                    status.textContent = (j && j.error) || res.message || 'No se pudo aplicar.';
                     btnAplicar.disabled = false;
                     return;
                 }
@@ -89,10 +89,6 @@
                 });
 
                 status.textContent = exitos + ' aplicada(s), ' + rechazos + ' rechazada(s).';
-                btnAplicar.disabled = false;
-            })
-            .catch(function () {
-                status.textContent = 'Error de conexión.';
                 btnAplicar.disabled = false;
             })
             .finally(function () {

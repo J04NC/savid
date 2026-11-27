@@ -38,15 +38,15 @@
         fd.append('empresa_id', empresaId);
         fd.append('token', token);
 
-        fetch('?url=sihos/tarifaProcedimientoConfirmar', {
+        fetchJsonSafe('?url=sihos/tarifaProcedimientoConfirmar', {
             method: 'POST',
             body: fd,
             credentials: 'same-origin',
         })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (!j.ok) {
-                    status.textContent = j.error || 'No se pudo confirmar la carga.';
+            .then(function (res) {
+                const j = res.data;
+                if (!j || !j.ok) {
+                    status.textContent = (j && j.error) || res.message || 'No se pudo confirmar la carga.';
                     btnConfirmar.disabled = false;
                     return;
                 }
@@ -55,10 +55,6 @@
                     + j.rechazados.length + ' rechazada(s).';
                 btnConfirmar.disabled = true;
                 btnConfirmar.textContent = '✅ Carga aplicada';
-            })
-            .catch(function () {
-                status.textContent = 'Error de conexión.';
-                btnConfirmar.disabled = false;
             })
             .finally(function () {
                 if (typeof savidOcultarCargando === 'function') {
