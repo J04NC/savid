@@ -88,22 +88,17 @@ $checkLabels = [
         btn.innerHTML = '⏳ Generando… puede tardar unos segundos';
         status.textContent = '';
 
-        fetch('?url=sistema/backupGenerar', { method: 'POST', credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
+        fetchJsonSafe('?url=sistema/backupGenerar', { method: 'POST', credentials: 'same-origin' })
+            .then(function (res) {
                 btn.disabled = false;
                 btn.innerHTML = original;
-                if (data.ok) {
+                const data = res.data;
+                if (data && data.ok) {
                     status.textContent = '✅ ' + data.message;
                     location.reload();
                 } else {
-                    status.textContent = '❌ ' + (data.error || 'No se pudo generar el backup.');
+                    status.textContent = '❌ ' + ((data && data.error) || res.message || 'No se pudo generar el backup.');
                 }
-            })
-            .catch(function () {
-                btn.disabled = false;
-                btn.innerHTML = original;
-                status.textContent = '❌ Error de conexión.';
             });
     });
 })();

@@ -65,8 +65,8 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin']) || (int)($_SESSION['rol_id']
         const fd = new FormData();
         fd.append("_action", action);
         Object.keys(payload || {}).forEach(k => fd.append(k, payload[k]));
-        return fetch(endpoint, { method: "POST", body: fd, credentials: "same-origin" })
-            .then(r => r.json());
+        return fetchJsonSafe(endpoint, { method: "POST", body: fd, credentials: "same-origin" })
+            .then(res => res.ok ? res.data : { success: false, message: res.message });
     }
 
     function renderTable(rows) {
@@ -136,10 +136,6 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin']) || (int)($_SESSION['rol_id']
                     }
                     setFeedback(data.message || "Vínculo eliminado.");
                     renderTable(data.acciones || []);
-                })
-                .catch(() => {
-                    btnUnlink.disabled = false;
-                    setFeedback("Error de conexión.", true);
                 });
             return;
         }
@@ -155,10 +151,6 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin']) || (int)($_SESSION['rol_id']
                     }
                     setFeedback(data.message || "Acción vinculada.");
                     renderTable(data.acciones || []);
-                })
-                .catch(() => {
-                    btnLink.disabled = false;
-                    setFeedback("Error de conexión.", true);
                 });
             return;
         }
@@ -173,10 +165,6 @@ $esSuperAdmin = !empty($_SESSION['es_super_admin']) || (int)($_SESSION['rol_id']
                 }
                 setFeedback(data.message || "Estado actualizado.");
                 renderTable(data.acciones || []);
-            })
-            .catch(() => {
-                btnToggle.disabled = false;
-                setFeedback("Error de conexión.", true);
             });
     });
 })();

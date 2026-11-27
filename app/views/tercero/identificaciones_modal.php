@@ -149,8 +149,8 @@ $nitTipoId = 9;
         const fd = new FormData();
         fd.append("_action", action);
         Object.keys(payload || {}).forEach(k => fd.append(k, payload[k]));
-        return fetch(endpoint, { method: "POST", body: fd, credentials: "same-origin" })
-            .then(r => r.json());
+        return fetchJsonSafe(endpoint, { method: "POST", body: fd, credentials: "same-origin" })
+            .then(res => res.ok ? res.data : { success: false, message: res.message });
     }
 
     function syncDvVisibility() {
@@ -282,11 +282,6 @@ $nitTipoId = 9;
                     setFeedback(data.message || "Guardado.");
                     resetForm();
                     renderTable(data.identificaciones || []);
-                })
-                .catch(() => {
-                    btn.disabled = false;
-                    btn.textContent = txt;
-                    setFeedback("Error de conexión.", true);
                 });
         });
     }
@@ -319,8 +314,7 @@ $nitTipoId = 9;
                         }
                         setFeedback(data.message || "Principal actualizada.");
                         renderTable(data.identificaciones || []);
-                    })
-                    .catch(() => setFeedback("Error de conexión.", true));
+                    });
                 return;
             }
 
@@ -338,10 +332,6 @@ $nitTipoId = 9;
                         setFeedback(data.message || "Eliminada.");
                         renderTable(data.identificaciones || []);
                         resetForm();
-                    })
-                    .catch(() => {
-                        btnDelete.disabled = false;
-                        setFeedback("Error de conexión.", true);
                     });
                 return;
             }
@@ -357,10 +347,6 @@ $nitTipoId = 9;
                         }
                         setFeedback(data.message || "Estado actualizado.");
                         renderTable(data.identificaciones || []);
-                    })
-                    .catch(() => {
-                        btnToggle.disabled = false;
-                        setFeedback("Error de conexión.", true);
                     });
             }
         });

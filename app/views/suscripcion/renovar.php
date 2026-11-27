@@ -40,25 +40,20 @@
         btn.disabled = true;
         if (status) status.textContent = 'Guardando…';
 
-        fetch('?url=suscripcion/renovarConfirmar/' + SUSCRIPCION_ID, {
+        fetchJsonSafe('?url=suscripcion/renovarConfirmar/' + SUSCRIPCION_ID, {
             method: 'POST',
             credentials: 'same-origin',
         })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (!j.ok) {
+            .then(function (res) {
+                const j = res.data;
+                if (!j || !j.ok) {
                     if (status) status.textContent = '';
-                    alert(j.error || 'No se pudo renovar la suscripción.');
+                    alert((j && j.error) || res.message || 'No se pudo renovar la suscripción.');
                     btn.disabled = false;
                     return;
                 }
                 alert(j.message || 'Suscripción renovada correctamente.');
                 location.reload();
-            })
-            .catch(function () {
-                if (status) status.textContent = '';
-                alert('Error de conexión.');
-                btn.disabled = false;
             });
     });
 })();
