@@ -514,6 +514,130 @@
     }
 
     /**
+     * "Categorize": lista de categorías (etiquetas de texto libre) + lista
+     * de items, cada item con un <select> que apunta a una de esas
+     * categorías por posición (1-indexado, igual que el rol de DIALOGUE).
+     * Si se borra una categoría, los <select> de items se reconstruyen para
+     * reflejar la lista nueva (y los que apuntaban a una categoría que ya
+     * no existe quedan sin elegir, para que el admin los corrija a mano).
+     */
+    function renderCategorizeEditor(container, exerciseId) {
+        container.innerHTML =
+            "<h3>Categories</h3>" +
+            '<p class="crud-hint">Add at least 2 categories, then assign each item to one of them. Every category needs at least one item.</p>' +
+            "<div id=\"acadCatCategoryList\"></div>" +
+            "<button type=\"button\" id=\"acadCatCategoryAdd\" class=\"sgd-doc-btn\">＋ Add category</button>" +
+            "<h3 style=\"margin-top:16px;\">Items</h3>" +
+            "<div id=\"acadCatItemList\"></div>" +
+            "<button type=\"button\" id=\"acadCatItemAdd\" class=\"sgd-doc-btn\">＋ Add item</button> " +
+            "<button type=\"button\" id=\"acadCatSave\" class=\"sgd-doc-btn sgd-doc-btn-primary\">Save</button> " +
+            "<span id=\"acadCatSaveStatus\"></span>";
+
+        var categoryList = qs("#acadCatCategoryList", container);
+        var itemList = qs("#acadCatItemList", container);
+
+        function categoryLabels() {
+            return Array.prototype.map.call(categoryList.querySelectorAll(".acad-cat-category-text"), function (inp) {
+                return inp.value;
+            });
+        }
+
+        function refreshItemSelectOptions() {
+            var labels = categoryLabels();
+            itemList.querySelectorAll(".acad-cat-item-row").forEach(function (row) {
+                var select = row.querySelector(".acad-cat-item-category");
+                var current = select.value;
+                select.innerHTML = "";
+                labels.forEach(function (label, i) {
+                    var opt = document.createElement("option");
+                    opt.value = String(i + 1);
+                    opt.textContent = label || "(category " + (i + 1) + ")";
+                    select.appendChild(opt);
+                });
+                if (current && Number(current) <= labels.length) select.value = current;
+            });
+        }
+
+        function addCategoryRow(label) {
+            var row = document.createElement("div");
+            row.className = "acad-cat-category-row";
+            row.style.margin = "6px 0";
+            row.innerHTML =
+                '<input type="text" class="acad-cat-category-text form-input" style="width:40%" placeholder="Category label, e.g. Food">' +
+                ' <button type="button" class="acad-cat-category-remove sgd-doc-btn sgd-doc-btn-danger">✕</button>';
+            row.querySelector(".acad-cat-category-text").value = label || "";
+            row.querySelector(".acad-cat-category-text").addEventListener("input", refreshItemSelectOptions);
+            row.querySelector(".acad-cat-category-remove").addEventListener("click", function () {
+                row.remove();
+                refreshItemSelectOptions();
+            });
+            categoryList.appendChild(row);
+        }
+
+        function addItemRow(texto, categoryIndex) {
+            var row = document.createElement("div");
+            row.className = "acad-cat-item-row";
+            row.style.margin = "6px 0";
+            row.innerHTML =
+                '<input type="text" class="acad-cat-item-text form-input" style="width:40%" placeholder="Item text, e.g. apple">' +
+                ' <select class="acad-cat-item-category"></select>' +
+                ' <button type="button" class="acad-cat-item-remove sgd-doc-btn sgd-doc-btn-danger">✕</button>';
+            row.querySelector(".acad-cat-item-text").value = texto || "";
+            row.querySelector(".acad-cat-item-remove").addEventListener("click", function () { row.remove(); });
+            itemList.appendChild(row);
+            refreshItemSelectOptions();
+            if (categoryIndex) row.querySelector(".acad-cat-item-category").value = String(categoryIndex);
+        }
+
+        fetch("?url=acad/exerciseCategorize&exercise_id=" + exerciseId)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                var categories = (data.success && Array.isArray(data.categories) && data.categories.length) ? data.categories : ["", ""];
+                categories.forEach(function (c) { addCategoryRow(c); });
+                var items = (data.success && Array.isArray(data.items)) ? data.items : [];
+                if (items.length) {
+                    items.forEach(function (it) { addItemRow(it.texto_en, it.category_index); });
+                } else {
+                    addItemRow("", 1);
+                    addItemRow("", 2);
+                }
+            })
+            .catch(function () {
+                addCategoryRow(""); addCategoryRow("");
+                addItemRow("", 1); addItemRow("", 2);
+            });
+
+        qs("#acadCatCategoryAdd", container).addEventListener("click", function () { addCategoryRow(""); });
+        qs("#acadCatItemAdd", container).addEventListener("click", function () { addItemRow("", 1); });
+
+        qs("#acadCatSave", container).addEventListener("click", function () {
+            var categories = categoryLabels();
+            var items = [];
+            itemList.querySelectorAll(".acad-cat-item-row").forEach(function (row) {
+                items.push({
+                    texto_en: row.querySelector(".acad-cat-item-text").value,
+                    category_index: Number(row.querySelector(".acad-cat-item-category").value || 0),
+                });
+            });
+
+            var status = qs("#acadCatSaveStatus", container);
+            status.textContent = "Saving...";
+
+            var body = new URLSearchParams();
+            body.set("exercise_id", String(exerciseId));
+            body.set("categories", JSON.stringify(categories));
+            body.set("items", JSON.stringify(items));
+
+            fetch("?url=acad/exerciseCategorize", { method: "POST", body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    status.textContent = data.message || (data.success ? "Saved." : "Error.");
+                })
+                .catch(function () { status.textContent = "Network error."; });
+        });
+    }
+
+    /**
      * Lista de N audios de referencia del ejercicio, cada uno con reproductor
      * y botón de borrar, más un panel para agregar uno nuevo (grabado en el
      * navegador con MediaRecorder, igual que el widget del estudiante, o
@@ -843,6 +967,8 @@
             renderDialogueEditor(sections.options, exerciseId);
         } else if (typeCode === "TRUE_FALSE_FIX") {
             renderTrueFalseEditor(sections.options, exerciseId);
+        } else if (typeCode === "CATEGORIZE") {
+            renderCategorizeEditor(sections.options, exerciseId);
         } else {
             sections.options.innerHTML = "";
         }
