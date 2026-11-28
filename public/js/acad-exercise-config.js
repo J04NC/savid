@@ -538,6 +538,12 @@
             '<input type="text" id="acadRefAudioTtsLabel" class="form-input" style="width:220px;margin-top:6px;" placeholder="Label (optional — blank to hide, e.g. for Sentence order)"> ' +
             '<button type="button" id="acadRefAudioTtsGenerate" class="sgd-doc-btn sgd-doc-btn-primary">🔊 Generate voice</button> ' +
             '<span id="acadRefAudioTtsStatus"></span>' +
+            '</div>' +
+            '<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #444;">' +
+            '<span class="crud-hint">Or reuse an audio already loaded for another exercise:</span><br>' +
+            '<input type="text" id="acadRefAudioLibSearch" class="form-input" style="width:60%;margin-top:6px;" placeholder="Search by exercise/lesson/unit title or label…"> ' +
+            '<button type="button" id="acadRefAudioLibSearchBtn" class="sgd-doc-btn">🔎 Search library</button>' +
+            '<div id="acadRefAudioLibResults" style="margin-top:8px;"></div>' +
             '</div>';
 
         var titleEl = qs("#acadRefAudioTitle", container);
@@ -701,6 +707,82 @@
                     ttsStatus.textContent = "Network error.";
                     ttsBtn.disabled = false;
                 });
+        });
+
+        var libSearchInput = qs("#acadRefAudioLibSearch", container);
+        var libSearchBtn = qs("#acadRefAudioLibSearchBtn", container);
+        var libResults = qs("#acadRefAudioLibResults", container);
+
+        function searchLibrary() {
+            var q = (libSearchInput.value || "").trim();
+            libResults.innerHTML = '<p class="crud-hint">Searching…</p>';
+            fetch("?url=acad/audioLibrary&q=" + encodeURIComponent(q))
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (!data.success) {
+                        libResults.innerHTML = '<p class="crud-hint" style="color:#c0392b">' + escapeHtml(data.message || "Could not search the audio library.") + '</p>';
+                        return;
+                    }
+                    var audios = Array.isArray(data.audios) ? data.audios : [];
+                    if (!audios.length) {
+                        libResults.innerHTML = '<p class="crud-hint">No matching audio found.</p>';
+                        return;
+                    }
+                    libResults.innerHTML = "";
+                    audios.forEach(function (a) {
+                        var row = document.createElement("div");
+                        row.style.margin = "8px 0";
+                        row.style.paddingBottom = "6px";
+                        row.style.borderBottom = "1px solid #333";
+                        var context = escapeHtml(a.unit_titulo_en || "") + " › " + escapeHtml(a.lesson_titulo_en || "") + " › " + escapeHtml(a.exercise_titulo_en || "");
+                        row.innerHTML =
+                            '<div class="crud-hint">' + context + '</div>' +
+                            (a.texto_en ? "<strong>" + escapeHtml(a.texto_en) + "</strong> " : "") +
+                            '<audio controls src="' + escapeHtml(a.ruta) + '"></audio> ';
+                        if (String(a.exercise_id) === String(exerciseId)) {
+                            row.innerHTML += '<span class="crud-hint">(already linked here)</span>';
+                        } else {
+                            var linkBtn = document.createElement("button");
+                            linkBtn.type = "button";
+                            linkBtn.className = "sgd-doc-btn sgd-doc-btn-primary";
+                            linkBtn.textContent = "↪ Link to this exercise";
+                            linkBtn.addEventListener("click", function () {
+                                linkBtn.disabled = true;
+                                var body = new URLSearchParams();
+                                body.set("source_audio_id", String(a.id));
+                                body.set("target_exercise_id", String(exerciseId));
+                                fetch("?url=acad/audioLibrary", { method: "POST", body: body })
+                                    .then(function (r) { return r.json(); })
+                                    .then(function (linkData) {
+                                        if (linkData.success) {
+                                            loadList();
+                                            linkBtn.textContent = "Linked ✓";
+                                        } else {
+                                            linkBtn.disabled = false;
+                                            linkBtn.textContent = linkData.message || "Error";
+                                        }
+                                    })
+                                    .catch(function () {
+                                        linkBtn.disabled = false;
+                                        linkBtn.textContent = "Network error";
+                                    });
+                            });
+                            row.appendChild(linkBtn);
+                        }
+                        libResults.appendChild(row);
+                    });
+                })
+                .catch(function () {
+                    libResults.innerHTML = '<p class="crud-hint" style="color:#c0392b">Network error searching the audio library.</p>';
+                });
+        }
+
+        libSearchBtn.addEventListener("click", searchLibrary);
+        libSearchInput.addEventListener("keydown", function (ev) {
+            if (ev.key === "Enter") {
+                ev.preventDefault();
+                searchLibrary();
+            }
         });
 
         loadList();
