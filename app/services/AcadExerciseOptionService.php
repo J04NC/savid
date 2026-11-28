@@ -721,4 +721,87 @@ class AcadExerciseOptionService
             'message' => 'Saved ' . count($clean) . ' time(s). The audio below no longer matches — regenerate it.',
         ];
     }
+
+    /**
+     * "Number drill": misma tabla acad_exercise_option otra vez — cada fila
+     * es un número a identificar. texto_en = la frase en palabras que se
+     * sintetiza por TTS (nunca se muestra al estudiante); blank_index = el
+     * número correcto en dígitos. El audio se genera aparte, en bloque,
+     * desde AcadExerciseService::generateNumberDrillAudio() — igual que
+     * Spelling/Clock.
+     *
+     * @return array<string, mixed>
+     */
+    public function listNumberDrillItems(int $exerciseId, array $query = []): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        $exercise = $this->repo->findExercise($empresaId, $exerciseId);
+        if ($exercise === null) {
+            return ['success' => false, 'message' => 'Exercise not found.'];
+        }
+
+        $items = array_map(static fn (array $o) => [
+            'id' => (int)$o['id'],
+            'texto_en' => (string)$o['texto_en'],
+            'number' => (int)$o['blank_index'],
+            'orden' => (int)$o['orden'],
+        ], $this->repo->getOptionsByExercise($exerciseId));
+
+        return ['success' => true, 'items' => $items];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     * @return array<string, mixed>
+     */
+    public function saveNumberDrillItems(int $exerciseId, array $items, array $query = []): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        $exercise = $this->repo->findExercise($empresaId, $exerciseId);
+        if ($exercise === null) {
+            return ['success' => false, 'message' => 'Exercise not found.'];
+        }
+
+        $clean = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $texto = trim((string)($item['texto_en'] ?? ''));
+            if ($texto === '') {
+                continue;
+            }
+            $number = (int)($item['number'] ?? -1);
+            if ($number < 0 || $number > 65535) {
+                return ['success' => false, 'message' => 'Item "' . mb_substr($texto, 0, 40) . '" has an invalid number.'];
+            }
+            $clean[] = ['texto_en' => mb_substr($texto, 0, 500), 'number' => $number];
+        }
+
+        if ($clean === []) {
+            return ['success' => false, 'message' => 'Add at least one number.'];
+        }
+
+        $this->repo->deleteOptionsByExercise($exerciseId);
+        $orden = 10;
+        foreach ($clean as $item) {
+            $this->repo->insertOption($exerciseId, $item['texto_en'], true, $orden, $item['number']);
+            $orden += 10;
+        }
+
+        return [
+            'success' => true,
+            'message' => 'Saved ' . count($clean) . ' number(s). The audio below no longer matches — regenerate it.',
+        ];
+    }
 }
