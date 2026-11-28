@@ -88,6 +88,7 @@ class AcadAttemptService
             'FILL_BLANKS' => $this->submitFillBlanks($empresaId, $usuarioId, $exercise, $post),
             'SENTENCE_ORDER' => $this->submitSentenceOrder($empresaId, $usuarioId, $exercise, $post),
             'TRUE_FALSE_FIX' => $this->submitTrueFalseFix($empresaId, $usuarioId, $exercise, $post),
+            'CATEGORIZE' => $this->submitCategorize($empresaId, $usuarioId, $exercise, $post),
             default => ['success' => false, 'message' => 'Use the audio upload endpoint for this exercise type.'],
         };
     }
@@ -359,6 +360,68 @@ class AcadAttemptService
         return [
             'success' => true,
             'message' => $message,
+            'attempt_id' => $attemptId,
+            'correct_count' => $correctCount,
+            'total' => $total,
+            'score' => $score,
+            'max_score' => $maxScore,
+        ];
+    }
+
+    /**
+     * "Categorize": compara la categoría que el estudiante asignó a cada
+     * item contra su blank_index real (número de categoría correcta).
+     * Autocalifica al instante, igual que Fill in the blanks/Sentence
+     * order — no hay componente de texto libre que necesite revisión.
+     *
+     * @param array<string, mixed> $exercise
+     */
+    private function submitCategorize(int $empresaId, int $usuarioId, array $exercise, array $post): array
+    {
+        $submitted = json_decode((string)($post['answers'] ?? '{}'), true);
+        if (!is_array($submitted)) {
+            $submitted = [];
+        }
+
+        $correctByItem = [];
+        foreach ($this->repo->getOptionsByExercise((int)$exercise['id']) as $option) {
+            if ($option['blank_index'] !== null) {
+                $correctByItem[(int)$option['id']] = (int)$option['blank_index'];
+            }
+        }
+
+        $total = count($correctByItem);
+        if ($total === 0) {
+            return ['success' => false, 'message' => 'This exercise has no items configured yet.'];
+        }
+
+        $correctCount = 0;
+        foreach ($correctByItem as $optionId => $categoryIndex) {
+            $given = (int)($submitted[(string)$optionId] ?? $submitted[$optionId] ?? 0);
+            if ($given === $categoryIndex) {
+                $correctCount++;
+            }
+        }
+
+        $maxScore = (float)$exercise['max_score'];
+        $score = round(($correctCount / $total) * $maxScore, 2);
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s.v');
+
+        $attemptId = $this->repo->insertAttempt([
+            'empresa_id' => $empresaId,
+            'exercise_id' => (int)$exercise['id'],
+            'usuario_id' => $usuarioId,
+            'iniciado_at' => $now,
+            'enviado_at' => $now,
+            'respuesta_texto' => json_encode($submitted, JSON_UNESCAPED_UNICODE),
+            'score' => $score,
+            'calificado_at' => $now,
+            'estado_id' => AcadRepository::ESTADO_AUTO_CALIFICADO,
+        ]);
+
+        return [
+            'success' => true,
+            'message' => $correctCount === $total ? 'All correct!' : "{$correctCount} of {$total} correct.",
             'attempt_id' => $attemptId,
             'correct_count' => $correctCount,
             'total' => $total,
