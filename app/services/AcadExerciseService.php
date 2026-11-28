@@ -410,6 +410,75 @@ class AcadExerciseService
     }
 
     /**
+     * "Spelling": sintetiza UN audio por palabra guardada (acad_exercise_
+     * option de este tipo), reemplazando cualquier audio anterior del
+     * ejercicio — igual que generateDialogueAudio(), se regenera completo
+     * cada vez, no palabra por palabra. El `orden` del audio generado
+     * queda igual al `orden` de la palabra, para emparejar palabra↔audio
+     * en la vista sin columna nueva. A diferencia de generateDialogueAudio()
+     * NO se guarda la palabra como etiqueta (texto_en queda NULL) — verla
+     * delataría la respuesta antes de intentar deletrearla.
+     *
+     * @return array<string, mixed>
+     */
+    public function generateSpellingAudio(array $post, array $query): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        if (!$this->scope->canAccessEmpresa($empresaId, $query)) {
+            return ['success' => false, 'message' => 'No access to this company.'];
+        }
+
+        $exerciseId = (int)($post['exercise_id'] ?? $query['exercise_id'] ?? 0);
+        $exercise = $exerciseId > 0 ? $this->repo->findExercise($empresaId, $exerciseId) : null;
+        if ($exercise === null) {
+            return ['success' => false, 'message' => 'Exercise not found.'];
+        }
+        if ($exercise['exercise_type_codigo'] !== 'SPELLING') {
+            return ['success' => false, 'message' => 'This exercise is not a spelling exercise.'];
+        }
+
+        if (!is_executable(self::TTS_BIN)) {
+            return ['success' => false, 'message' => 'Text-to-speech engine is not installed on the server.'];
+        }
+
+        $words = $this->repo->getOptionsByExercise($exerciseId);
+        if ($words === []) {
+            return ['success' => false, 'message' => 'Save the words first.'];
+        }
+
+        foreach ($this->repo->getReferenceAudiosByExercise($exerciseId) as $ra) {
+            StorageService::instance()->delete($ra['ruta']);
+            $this->repo->deleteReferenceAudio((int)$ra['id']);
+        }
+
+        $generated = 0;
+        foreach ($words as $word) {
+            $synth = $this->synthesizeToStorage($empresaId, $exerciseId, (string)$word['texto_en'], self::TTS_VOICE);
+            if ($synth['quota_exceeded']) {
+                return [
+                    'success' => false,
+                    'message' => "Audio storage limit reached on word #{$word['orden']}. {$generated} word(s) were generated before this failure.",
+                ];
+            }
+            if ($synth['path'] === null) {
+                return [
+                    'success' => false,
+                    'message' => "Speech synthesis failed on word #{$word['orden']}. {$generated} word(s) were generated before this failure.",
+                ];
+            }
+            $this->repo->insertReferenceAudio($exerciseId, null, $synth['path'], (int)$word['orden'], $synth['bytes']);
+            $generated++;
+        }
+
+        return ['success' => true, 'message' => "Generated {$generated} word audio(s)."];
+    }
+
+    /**
      * @param array<string, mixed> $post
      * @param array<string, mixed> $query
      * @return array<string, mixed>
