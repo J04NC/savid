@@ -33,14 +33,15 @@ class AcadPracticeViewService
      *     categorizeCategories: list<array<string,mixed>>,
      *     categorizeItems: list<array<string,mixed>>,
      *     spellingWords: list<array<string,mixed>>,
-     *     clockItems: list<array<string,mixed>>
+     *     clockItems: list<array<string,mixed>>,
+     *     numberDrillItems: list<array<string,mixed>>
      * }
      */
     public function buildViewData(int $empresaId, int $usuarioId, int $exerciseId, array $getParams): array
     {
         $exercise = $exerciseId > 0 ? $this->repo->findExercise($empresaId, $exerciseId) : null;
         $options = [];
-        if ($exercise !== null && in_array($exercise['exercise_type_codigo'], ['MULTIPLE_CHOICE', 'FILL_BLANKS', 'SENTENCE_ORDER', 'DIALOGUE', 'TRUE_FALSE_FIX', 'CATEGORIZE', 'SPELLING', 'CLOCK'], true)) {
+        if ($exercise !== null && in_array($exercise['exercise_type_codigo'], ['MULTIPLE_CHOICE', 'FILL_BLANKS', 'SENTENCE_ORDER', 'DIALOGUE', 'TRUE_FALSE_FIX', 'CATEGORIZE', 'SPELLING', 'CLOCK', 'NUMBER_DRILL'], true)) {
             $options = $this->repo->getOptionsByExercise($exerciseId);
             if (in_array($exercise['exercise_type_codigo'], ['FILL_BLANKS', 'SENTENCE_ORDER'], true)) {
                 shuffle($options);
@@ -146,10 +147,26 @@ class AcadPracticeViewService
             }
         }
 
+        // NUMBER_DRILL: cada item (opción) se empareja con su audio TTS por
+        // `orden`, igual que SPELLING/CLOCK.
+        $numberDrillItems = [];
+        if ($exercise !== null && $exercise['exercise_type_codigo'] === 'NUMBER_DRILL') {
+            $audioByOrden = [];
+            foreach ($referenceAudios as $ra) {
+                $audioByOrden[(int)$ra['orden']] = $ra;
+            }
+            foreach ($options as $item) {
+                $numberDrillItems[] = [
+                    'id' => (int)$item['id'],
+                    'audio' => $audioByOrden[(int)$item['orden']] ?? null,
+                ];
+            }
+        }
+
         return compact(
             'exercise', 'options', 'lastAttempt', 'displayPrompt', 'scaffoldColumns',
             'referenceAudios', 'audioSlotAttempts', 'tongueTwisterHistory', 'dialogueRole', 'dialogueTurns',
-            'categorizeCategories', 'categorizeItems', 'spellingWords', 'clockItems'
+            'categorizeCategories', 'categorizeItems', 'spellingWords', 'clockItems', 'numberDrillItems'
         );
     }
 
