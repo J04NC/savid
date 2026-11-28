@@ -96,6 +96,7 @@ class AcadController
         $dialogueTurns = $data['dialogueTurns'];
         $categorizeCategories = $data['categorizeCategories'];
         $categorizeItems = $data['categorizeItems'];
+        $spellingWords = $data['spellingWords'];
 
         $breadcrumb = $this->moduleService->buildBreadcrumbForRuta('acad/practice');
 
@@ -321,6 +322,38 @@ class AcadController
     }
 
     /**
+     * JSON: palabras (SPELLING) de un ejercicio de deletrear (acción
+     * "configurar" embebida en el CRUD genérico de acad_exercise, igual
+     * que las demás exerciseX()). El audio por palabra se genera/borra
+     * aparte vía exerciseReferenceAudio (flag generate_spelling).
+     */
+    public function exerciseSpellingWords(): void
+    {
+        $exerciseId = (int)($_GET['exercise_id'] ?? $_POST['exercise_id'] ?? 0);
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!PermisoService::can('acad_exercise', 'configurar')) {
+                $this->jsonResponse(['success' => false, 'message' => 'No permission.']);
+
+                return;
+            }
+            $words = json_decode((string)($_POST['words'] ?? '[]'), true);
+            $result = $this->optionService->saveSpellingWords($exerciseId, is_array($words) ? $words : [], $_GET);
+            $this->jsonResponse($result);
+
+            return;
+        }
+
+        if (!PermisoService::can('acad_exercise', 'configurar')) {
+            $this->jsonResponse(['success' => false, 'message' => 'No permission.']);
+
+            return;
+        }
+
+        $this->jsonResponse($this->optionService->listSpellingWords($exerciseId, $_GET));
+    }
+
+    /**
      * JSON: audios de referencia de un ejercicio (N por ejercicio).
      * GET lista, POST con "archivo" agrega uno nuevo (grabado o subido),
      * POST con "generate_text" lo genera con texto a voz, POST con
@@ -344,6 +377,12 @@ class AcadController
 
             if (!empty($_POST['generate_dialogue'] ?? '')) {
                 $this->jsonResponse($this->exerciseService->generateDialogueAudio($_POST, $_GET));
+
+                return;
+            }
+
+            if (!empty($_POST['generate_spelling'] ?? '')) {
+                $this->jsonResponse($this->exerciseService->generateSpellingAudio($_POST, $_GET));
 
                 return;
             }
