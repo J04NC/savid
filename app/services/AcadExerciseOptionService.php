@@ -449,4 +449,115 @@ class AcadExerciseOptionService
 
         return ['success' => true, 'message' => 'Saved ' . count($clean) . ' statement(s).'];
     }
+
+    /**
+     * "Categorize": misma tabla acad_exercise_option otra vez. Las filas con
+     * blank_index NULL son las categorías (texto_en = etiqueta, orden =
+     * posición → define el número 1..N que usan los items); las filas con
+     * blank_index no NULL son los items a clasificar (blank_index = número
+     * de categoría correcta).
+     *
+     * @return array<string, mixed>
+     */
+    public function listCategorize(int $exerciseId, array $query = []): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        $exercise = $this->repo->findExercise($empresaId, $exerciseId);
+        if ($exercise === null) {
+            return ['success' => false, 'message' => 'Exercise not found.'];
+        }
+
+        $categories = [];
+        $items = [];
+        foreach ($this->repo->getOptionsByExercise($exerciseId) as $o) {
+            if ($o['blank_index'] === null) {
+                $categories[] = (string)$o['texto_en'];
+            } else {
+                $items[] = [
+                    'id' => (int)$o['id'],
+                    'texto_en' => (string)$o['texto_en'],
+                    'category_index' => (int)$o['blank_index'],
+                ];
+            }
+        }
+
+        return ['success' => true, 'categories' => $categories, 'items' => $items];
+    }
+
+    /**
+     * @param list<string> $categories
+     * @param list<array<string, mixed>> $items
+     * @return array<string, mixed>
+     */
+    public function saveCategorize(int $exerciseId, array $categories, array $items, array $query = []): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        $exercise = $this->repo->findExercise($empresaId, $exerciseId);
+        if ($exercise === null) {
+            return ['success' => false, 'message' => 'Exercise not found.'];
+        }
+
+        $cleanCategories = [];
+        foreach ($categories as $cat) {
+            $label = trim((string)$cat);
+            if ($label !== '') {
+                $cleanCategories[] = mb_substr($label, 0, 500);
+            }
+        }
+
+        if (count($cleanCategories) < 2) {
+            return ['success' => false, 'message' => 'At least 2 categories are required.'];
+        }
+
+        $cleanItems = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $texto = trim((string)($item['texto_en'] ?? ''));
+            if ($texto === '') {
+                continue;
+            }
+            $categoryIndex = (int)($item['category_index'] ?? 0);
+            if ($categoryIndex < 1 || $categoryIndex > count($cleanCategories)) {
+                return ['success' => false, 'message' => 'Item "' . mb_substr($texto, 0, 40) . '" has no valid category.'];
+            }
+            $cleanItems[] = ['texto_en' => mb_substr($texto, 0, 500), 'category_index' => $categoryIndex];
+        }
+
+        if (count($cleanItems) < 2) {
+            return ['success' => false, 'message' => 'Add at least 2 items.'];
+        }
+
+        if (count(array_unique(array_column($cleanItems, 'category_index'))) < count($cleanCategories)) {
+            return ['success' => false, 'message' => 'Every category needs at least one item.'];
+        }
+
+        $this->repo->deleteOptionsByExercise($exerciseId);
+        $orden = 10;
+        foreach ($cleanCategories as $label) {
+            $this->repo->insertOption($exerciseId, $label, true, $orden);
+            $orden += 10;
+        }
+        $orden = 10;
+        foreach ($cleanItems as $item) {
+            $this->repo->insertOption($exerciseId, $item['texto_en'], true, $orden, $item['category_index']);
+            $orden += 10;
+        }
+
+        return [
+            'success' => true,
+            'message' => 'Saved ' . count($cleanCategories) . ' categories, ' . count($cleanItems) . ' item(s).',
+        ];
+    }
 }
