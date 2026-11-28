@@ -100,6 +100,7 @@
     initTongueTwisterReferenceDurations();
     initDialogue();
     initTrueFalseFix();
+    initCategorize();
 
     function initAudioSlot(slotEl) {
         var referenceAudioId = slotEl.getAttribute("data-reference-audio-id");
@@ -714,6 +715,58 @@
                 })
                 .catch(function () {
                     tfSetStatus("Network error.");
+                    submitBtn.disabled = false;
+                });
+        });
+    }
+
+    function initCategorize() {
+        var items = document.querySelectorAll(".acad-cat-item");
+        var submitBtn = document.getElementById("acadCategorizeSubmit");
+        var catStatus = document.getElementById("acadCategorizeStatus");
+        if (!items.length || !submitBtn) return;
+
+        function catSetStatus(text) {
+            if (catStatus) catStatus.textContent = text;
+        }
+
+        submitBtn.addEventListener("click", function () {
+            var answers = {};
+            var missing = 0;
+            items.forEach(function (itemEl) {
+                var select = itemEl.querySelector(".acad-cat-select");
+                var value = select ? select.value : "";
+                if (!value) {
+                    missing++;
+                    return;
+                }
+                answers[itemEl.getAttribute("data-option-id")] = parseInt(value, 10);
+            });
+
+            if (missing > 0) {
+                catSetStatus("Choose a category for every item first.");
+                return;
+            }
+
+            var body = new URLSearchParams();
+            body.set("exercise_id", exerciseId);
+            body.set("answers", JSON.stringify(answers));
+
+            catSetStatus("Submitting...");
+            submitBtn.disabled = true;
+
+            fetch("?url=acad/practice", { method: "POST", body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.success) {
+                        catSetStatus(data.message + " (" + data.score + "/" + data.max_score + ")");
+                    } else {
+                        catSetStatus(data.message || "Error submitting answer.");
+                        submitBtn.disabled = false;
+                    }
+                })
+                .catch(function () {
+                    catSetStatus("Network error.");
                     submitBtn.disabled = false;
                 });
         });
