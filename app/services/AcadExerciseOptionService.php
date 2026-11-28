@@ -560,4 +560,77 @@ class AcadExerciseOptionService
             'message' => 'Saved ' . count($cleanCategories) . ' categories, ' . count($cleanItems) . ' item(s).',
         ];
     }
+
+    /**
+     * "Spelling": misma tabla acad_exercise_option otra vez — cada fila es
+     * una palabra a deletrear. Su audio (uno por palabra) se genera y
+     * administra aparte, en bloque, desde
+     * AcadExerciseService::generateSpellingAudio() — este método solo
+     * administra el texto de las palabras.
+     *
+     * @return array<string, mixed>
+     */
+    public function listSpellingWords(int $exerciseId, array $query = []): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        $exercise = $this->repo->findExercise($empresaId, $exerciseId);
+        if ($exercise === null) {
+            return ['success' => false, 'message' => 'Exercise not found.'];
+        }
+
+        $words = array_map(static fn (array $o) => [
+            'id' => (int)$o['id'],
+            'texto_en' => (string)$o['texto_en'],
+            'orden' => (int)$o['orden'],
+        ], $this->repo->getOptionsByExercise($exerciseId));
+
+        return ['success' => true, 'words' => $words];
+    }
+
+    /**
+     * @param list<string> $words
+     * @return array<string, mixed>
+     */
+    public function saveSpellingWords(int $exerciseId, array $words, array $query = []): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        $exercise = $this->repo->findExercise($empresaId, $exerciseId);
+        if ($exercise === null) {
+            return ['success' => false, 'message' => 'Exercise not found.'];
+        }
+
+        $clean = [];
+        foreach ($words as $word) {
+            $texto = trim((string)$word);
+            if ($texto !== '') {
+                $clean[] = mb_substr($texto, 0, 500);
+            }
+        }
+
+        if ($clean === []) {
+            return ['success' => false, 'message' => 'Add at least one word.'];
+        }
+
+        $this->repo->deleteOptionsByExercise($exerciseId);
+        $orden = 10;
+        foreach ($clean as $texto) {
+            $this->repo->insertOption($exerciseId, $texto, true, $orden);
+            $orden += 10;
+        }
+
+        return [
+            'success' => true,
+            'message' => 'Saved ' . count($clean) . ' word(s). The audio below no longer matches — regenerate it.',
+        ];
+    }
 }
