@@ -31,14 +31,15 @@ class AcadPracticeViewService
      *     dialogueRole: int,
      *     dialogueTurns: list<array<string,mixed>>,
      *     categorizeCategories: list<array<string,mixed>>,
-     *     categorizeItems: list<array<string,mixed>>
+     *     categorizeItems: list<array<string,mixed>>,
+     *     spellingWords: list<array<string,mixed>>
      * }
      */
     public function buildViewData(int $empresaId, int $usuarioId, int $exerciseId, array $getParams): array
     {
         $exercise = $exerciseId > 0 ? $this->repo->findExercise($empresaId, $exerciseId) : null;
         $options = [];
-        if ($exercise !== null && in_array($exercise['exercise_type_codigo'], ['MULTIPLE_CHOICE', 'FILL_BLANKS', 'SENTENCE_ORDER', 'DIALOGUE', 'TRUE_FALSE_FIX', 'CATEGORIZE'], true)) {
+        if ($exercise !== null && in_array($exercise['exercise_type_codigo'], ['MULTIPLE_CHOICE', 'FILL_BLANKS', 'SENTENCE_ORDER', 'DIALOGUE', 'TRUE_FALSE_FIX', 'CATEGORIZE', 'SPELLING'], true)) {
             $options = $this->repo->getOptionsByExercise($exerciseId);
             if (in_array($exercise['exercise_type_codigo'], ['FILL_BLANKS', 'SENTENCE_ORDER'], true)) {
                 shuffle($options);
@@ -111,10 +112,27 @@ class AcadPracticeViewService
             $dialogueTurns = $this->buildDialogueTurns($empresaId, $exerciseId, $usuarioId, $options, $referenceAudios, $dialogueRole);
         }
 
+        // SPELLING: cada palabra (opción) se empareja con su audio TTS por
+        // `orden` (mismo mecanismo que DIALOGUE), sin mostrar el texto de la
+        // palabra en ningún lado — solo se escucha.
+        $spellingWords = [];
+        if ($exercise !== null && $exercise['exercise_type_codigo'] === 'SPELLING') {
+            $audioByOrden = [];
+            foreach ($referenceAudios as $ra) {
+                $audioByOrden[(int)$ra['orden']] = $ra;
+            }
+            foreach ($options as $word) {
+                $spellingWords[] = [
+                    'id' => (int)$word['id'],
+                    'audio' => $audioByOrden[(int)$word['orden']] ?? null,
+                ];
+            }
+        }
+
         return compact(
             'exercise', 'options', 'lastAttempt', 'displayPrompt', 'scaffoldColumns',
             'referenceAudios', 'audioSlotAttempts', 'tongueTwisterHistory', 'dialogueRole', 'dialogueTurns',
-            'categorizeCategories', 'categorizeItems'
+            'categorizeCategories', 'categorizeItems', 'spellingWords'
         );
     }
 

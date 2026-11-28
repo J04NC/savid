@@ -11,6 +11,7 @@
 /** @var list<string> $scaffoldColumns */
 /** @var list<array<string, mixed>> $categorizeCategories */
 /** @var list<array<string, mixed>> $categorizeItems */
+/** @var list<array<string, mixed>> $spellingWords */
 
 if (!function_exists('acadH')) {
     function acadH(?string $v): string
@@ -27,6 +28,7 @@ $isTongueTwister = $exercise !== null && $exercise['exercise_type_codigo'] === '
 $isDialogue = $exercise !== null && $exercise['exercise_type_codigo'] === 'DIALOGUE';
 $isTrueFalseFix = $exercise !== null && $exercise['exercise_type_codigo'] === 'TRUE_FALSE_FIX';
 $isCategorize = $exercise !== null && $exercise['exercise_type_codigo'] === 'CATEGORIZE';
+$isSpelling = $exercise !== null && $exercise['exercise_type_codigo'] === 'SPELLING';
 ?>
 <div class="module-container">
     <?php if (!$exercise): ?>
@@ -48,7 +50,7 @@ $isCategorize = $exercise !== null && $exercise['exercise_type_codigo'] === 'CAT
                 <p><?= nl2br(acadH($displayPrompt)) ?></p>
             <?php endif; ?>
 
-            <?php if (!$isAudioResponse && !$isTongueTwister && !$isDialogue && $referenceAudios !== []): ?>
+            <?php if (!$isAudioResponse && !$isTongueTwister && !$isDialogue && !$isSpelling && $referenceAudios !== []): ?>
                 <div class="field-note">
                     <strong>Listen:</strong>
                     <?php foreach ($referenceAudios as $ra): ?>
@@ -317,6 +319,23 @@ $isCategorize = $exercise !== null && $exercise['exercise_type_codigo'] === 'CAT
                     <button type="button" id="acadCategorizeSubmit" class="sgd-doc-btn sgd-doc-btn-primary" style="margin-top:10px;">Submit answer</button>
                 <?php endif; ?>
                 <p id="acadCategorizeStatus" class="field-note"></p>
+            <?php elseif ($isSpelling): ?>
+                <?php if ($spellingWords === []): ?>
+                    <p class="sgd-doc-empty">This exercise is not configured yet (no words).</p>
+                <?php else: ?>
+                    <?php foreach ($spellingWords as $w): ?>
+                        <div class="acad-spell-item" data-option-id="<?= (int)$w['id'] ?>" style="margin:10px 0;">
+                            <?php if ($w['audio']): ?>
+                                <audio controls src="<?= acadH($w['audio']['ruta']) ?>"></audio>
+                            <?php else: ?>
+                                <span class="crud-hint">(no audio generated yet)</span>
+                            <?php endif; ?>
+                            <input type="text" class="acad-spell-input form-input" style="width:200px;margin-left:8px;" placeholder="Type what you hear" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+                        </div>
+                    <?php endforeach; ?>
+                    <button type="button" id="acadSpellingSubmit" class="sgd-doc-btn sgd-doc-btn-primary" style="margin-top:10px;">Submit answer</button>
+                <?php endif; ?>
+                <p id="acadSpellingStatus" class="field-note"></p>
             <?php endif; ?>
         </section>
     <?php endif; ?>
