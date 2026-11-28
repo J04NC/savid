@@ -12,6 +12,7 @@
 /** @var list<array<string, mixed>> $categorizeCategories */
 /** @var list<array<string, mixed>> $categorizeItems */
 /** @var list<array<string, mixed>> $spellingWords */
+/** @var list<array<string, mixed>> $clockItems */
 
 if (!function_exists('acadH')) {
     function acadH(?string $v): string
@@ -29,6 +30,7 @@ $isDialogue = $exercise !== null && $exercise['exercise_type_codigo'] === 'DIALO
 $isTrueFalseFix = $exercise !== null && $exercise['exercise_type_codigo'] === 'TRUE_FALSE_FIX';
 $isCategorize = $exercise !== null && $exercise['exercise_type_codigo'] === 'CATEGORIZE';
 $isSpelling = $exercise !== null && $exercise['exercise_type_codigo'] === 'SPELLING';
+$isClock = $exercise !== null && $exercise['exercise_type_codigo'] === 'CLOCK';
 ?>
 <div class="module-container">
     <?php if (!$exercise): ?>
@@ -50,7 +52,7 @@ $isSpelling = $exercise !== null && $exercise['exercise_type_codigo'] === 'SPELL
                 <p><?= nl2br(acadH($displayPrompt)) ?></p>
             <?php endif; ?>
 
-            <?php if (!$isAudioResponse && !$isTongueTwister && !$isDialogue && !$isSpelling && $referenceAudios !== []): ?>
+            <?php if (!$isAudioResponse && !$isTongueTwister && !$isDialogue && !$isSpelling && !$isClock && $referenceAudios !== []): ?>
                 <div class="field-note">
                     <strong>Listen:</strong>
                     <?php foreach ($referenceAudios as $ra): ?>
@@ -336,6 +338,23 @@ $isSpelling = $exercise !== null && $exercise['exercise_type_codigo'] === 'SPELL
                     <button type="button" id="acadSpellingSubmit" class="sgd-doc-btn sgd-doc-btn-primary" style="margin-top:10px;">Submit answer</button>
                 <?php endif; ?>
                 <p id="acadSpellingStatus" class="field-note"></p>
+            <?php elseif ($isClock): ?>
+                <?php if ($clockItems === []): ?>
+                    <p class="sgd-doc-empty">This exercise is not configured yet (no times).</p>
+                <?php else: ?>
+                    <?php foreach ($clockItems as $it): ?>
+                        <div class="acad-clock-item" data-option-id="<?= (int)$it['id'] ?>" style="margin:10px 0;">
+                            <?php if ($it['audio']): ?>
+                                <audio controls src="<?= acadH($it['audio']['ruta']) ?>"></audio>
+                            <?php else: ?>
+                                <span class="crud-hint">(no audio generated yet)</span>
+                            <?php endif; ?>
+                            <input type="text" class="acad-clock-input form-input" style="width:120px;margin-left:8px;" placeholder="e.g. 4:15" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+                        </div>
+                    <?php endforeach; ?>
+                    <button type="button" id="acadClockSubmit" class="sgd-doc-btn sgd-doc-btn-primary" style="margin-top:10px;">Submit answer</button>
+                <?php endif; ?>
+                <p id="acadClockStatus" class="field-note"></p>
             <?php endif; ?>
         </section>
     <?php endif; ?>
