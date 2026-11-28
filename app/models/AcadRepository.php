@@ -232,6 +232,71 @@ class AcadRepository
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
+    /**
+     * Un audio de referencia por id, sin importar a qué ejercicio pertenece
+     * hoy, filtrado por la empresa de su ejercicio dueño (null si es de otra
+     * empresa) — para reutilizarlo en otro ejercicio sin poder cruzar tenants
+     * (ver AcadExerciseService::linkReferenceAudio).
+     */
+    public function findReferenceAudioWithEmpresa(int $empresaId, int $referenceAudioId): ?array
+    {
+        $stmt = $this->pdo->prepare('
+            SELECT ra.*
+            FROM acad_exercise_reference_audio ra
+            INNER JOIN acad_exercise e ON e.id = ra.exercise_id
+            WHERE ra.id = ? AND ra.deleted_at IS NULL AND e.empresa_id = ?
+            LIMIT 1
+        ');
+        $stmt->execute([$referenceAudioId, $empresaId]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Catálogo de TODOS los audios de referencia vivos del módulo (no solo
+     * los de un ejercicio), con su unit/lesson/exercise de contexto, para
+     * poder buscar uno ya cargado y reutilizarlo en otro ejercicio en vez de
+     * regrabarlo o restaurarlo a ciegas (ver AcadExerciseService::audioLibrary).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listReferenceAudioCatalog(int $empresaId, ?int $unitId, ?int $lessonId, ?string $search): array
+    {
+        $sql = '
+            SELECT ra.id, ra.exercise_id, ra.texto_en, ra.ruta, ra.tamano_bytes, ra.orden, ra.created_at,
+                   e.titulo_en AS exercise_titulo_en, e.lesson_id,
+                   l.titulo_en AS lesson_titulo_en, l.unit_id,
+                   u.titulo_en AS unit_titulo_en
+            FROM acad_exercise_reference_audio ra
+            INNER JOIN acad_exercise e ON e.id = ra.exercise_id
+            INNER JOIN acad_lesson l ON l.id = e.lesson_id
+            INNER JOIN acad_unit u ON u.id = l.unit_id
+            WHERE ra.deleted_at IS NULL AND e.empresa_id = ?
+        ';
+        $params = [$empresaId];
+
+        if ($unitId !== null) {
+            $sql .= ' AND u.id = ?';
+            $params[] = $unitId;
+        }
+        if ($lessonId !== null) {
+            $sql .= ' AND l.id = ?';
+            $params[] = $lessonId;
+        }
+        if ($search !== null) {
+            $sql .= ' AND (e.titulo_en LIKE ? OR l.titulo_en LIKE ? OR u.titulo_en LIKE ? OR ra.texto_en LIKE ?)';
+            $like = '%' . $search . '%';
+            array_push($params, $like, $like, $like, $like);
+        }
+
+        $sql .= ' ORDER BY u.orden, l.orden, e.orden, ra.orden';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function insertReferenceAudio(int $exerciseId, ?string $textoEn, string $ruta, int $orden, int $tamanoBytes): int
     {
         $stmt = $this->pdo->prepare('
