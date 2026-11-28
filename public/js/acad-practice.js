@@ -101,6 +101,7 @@
     initDialogue();
     initTrueFalseFix();
     initCategorize();
+    initSpelling();
 
     function initAudioSlot(slotEl) {
         var referenceAudioId = slotEl.getAttribute("data-reference-audio-id");
@@ -767,6 +768,58 @@
                 })
                 .catch(function () {
                     catSetStatus("Network error.");
+                    submitBtn.disabled = false;
+                });
+        });
+    }
+
+    function initSpelling() {
+        var items = document.querySelectorAll(".acad-spell-item");
+        var submitBtn = document.getElementById("acadSpellingSubmit");
+        var spellStatus = document.getElementById("acadSpellingStatus");
+        if (!items.length || !submitBtn) return;
+
+        function spellSetStatus(text) {
+            if (spellStatus) spellStatus.textContent = text;
+        }
+
+        submitBtn.addEventListener("click", function () {
+            var answers = {};
+            var missing = 0;
+            items.forEach(function (itemEl) {
+                var input = itemEl.querySelector(".acad-spell-input");
+                var value = (input ? input.value : "").trim();
+                if (!value) {
+                    missing++;
+                    return;
+                }
+                answers[itemEl.getAttribute("data-option-id")] = value;
+            });
+
+            if (missing > 0) {
+                spellSetStatus("Type an answer for every word first.");
+                return;
+            }
+
+            var body = new URLSearchParams();
+            body.set("exercise_id", exerciseId);
+            body.set("answers", JSON.stringify(answers));
+
+            spellSetStatus("Submitting...");
+            submitBtn.disabled = true;
+
+            fetch("?url=acad/practice", { method: "POST", body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.success) {
+                        spellSetStatus(data.message + " (" + data.score + "/" + data.max_score + ")");
+                    } else {
+                        spellSetStatus(data.message || "Error submitting answer.");
+                        submitBtn.disabled = false;
+                    }
+                })
+                .catch(function () {
+                    spellSetStatus("Network error.");
                     submitBtn.disabled = false;
                 });
         });
