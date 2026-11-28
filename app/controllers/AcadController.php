@@ -94,6 +94,8 @@ class AcadController
         $tongueTwisterHistory = $data['tongueTwisterHistory'];
         $dialogueRole = $data['dialogueRole'];
         $dialogueTurns = $data['dialogueTurns'];
+        $categorizeCategories = $data['categorizeCategories'];
+        $categorizeItems = $data['categorizeItems'];
 
         $breadcrumb = $this->moduleService->buildBreadcrumbForRuta('acad/practice');
 
@@ -279,6 +281,43 @@ class AcadController
         }
 
         $this->jsonResponse($this->optionService->listTrueFalseStatements($exerciseId, $_GET));
+    }
+
+    /**
+     * JSON: categorías e items (CATEGORIZE) de un ejercicio de clasificar
+     * palabras/frases en categorías (acción "configurar" embebida en el
+     * CRUD genérico de acad_exercise, igual que las demás exerciseX()).
+     */
+    public function exerciseCategorize(): void
+    {
+        $exerciseId = (int)($_GET['exercise_id'] ?? $_POST['exercise_id'] ?? 0);
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!PermisoService::can('acad_exercise', 'configurar')) {
+                $this->jsonResponse(['success' => false, 'message' => 'No permission.']);
+
+                return;
+            }
+            $categories = json_decode((string)($_POST['categories'] ?? '[]'), true);
+            $items = json_decode((string)($_POST['items'] ?? '[]'), true);
+            $result = $this->optionService->saveCategorize(
+                $exerciseId,
+                is_array($categories) ? $categories : [],
+                is_array($items) ? $items : [],
+                $_GET
+            );
+            $this->jsonResponse($result);
+
+            return;
+        }
+
+        if (!PermisoService::can('acad_exercise', 'configurar')) {
+            $this->jsonResponse(['success' => false, 'message' => 'No permission.']);
+
+            return;
+        }
+
+        $this->jsonResponse($this->optionService->listCategorize($exerciseId, $_GET));
     }
 
     /**
