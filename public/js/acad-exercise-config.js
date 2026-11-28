@@ -832,6 +832,103 @@
     }
 
     /**
+     * "Number drill": lista de números a identificar, cada uno con la frase
+     * en palabras que se sintetiza por TTS ("two hundred and fifty-three.")
+     * + el número correcto en dígitos. Mismo patrón de generación de audio
+     * en bloque que renderClockEditor()/renderSpellingEditor().
+     */
+    function renderNumberDrillEditor(container, exerciseId) {
+        container.innerHTML =
+            "<h3>Numbers to identify</h3>" +
+            '<p class="crud-hint">For each number, write the phrase to speak (e.g. "two hundred and fifty-three.") and the correct number in digits. Save, then generate the audio below.</p>' +
+            "<div id=\"acadNumDrillList\"></div>" +
+            "<button type=\"button\" id=\"acadNumDrillAdd\" class=\"sgd-doc-btn\">＋ Add number</button> " +
+            "<button type=\"button\" id=\"acadNumDrillSave\" class=\"sgd-doc-btn sgd-doc-btn-primary\">Save numbers</button> " +
+            "<span id=\"acadNumDrillSaveStatus\"></span>" +
+            '<div style="margin-top:16px;padding-top:10px;border-top:1px dashed #444;">' +
+            "<h4>Generate audio</h4>" +
+            '<p class="crud-hint">Save the numbers first. This regenerates ALL audio at once, in the order above.</p>' +
+            '<button type="button" id="acadNumDrillGenerateAudio" class="sgd-doc-btn sgd-doc-btn-primary">🔊 Generate audio for all numbers</button> ' +
+            '<span id="acadNumDrillAudioStatus"></span>' +
+            "</div>";
+
+        var list = qs("#acadNumDrillList", container);
+
+        function addRow(texto, number) {
+            var row = document.createElement("div");
+            row.className = "acad-numdrill-row";
+            row.style.margin = "6px 0";
+            row.innerHTML =
+                '<input type="text" class="acad-numdrill-row-text form-input" style="width:45%" placeholder="Phrase to speak, e.g. two hundred and fifty-three." value="">' +
+                ' <input type="number" class="acad-numdrill-row-number form-input" style="width:90px" min="0" max="65535" placeholder="number">' +
+                ' <button type="button" class="acad-numdrill-row-remove sgd-doc-btn sgd-doc-btn-danger">✕</button>';
+            row.querySelector(".acad-numdrill-row-text").value = texto || "";
+            row.querySelector(".acad-numdrill-row-number").value = (number === undefined || number === null) ? "" : number;
+            row.querySelector(".acad-numdrill-row-remove").addEventListener("click", function () { row.remove(); });
+            list.appendChild(row);
+        }
+
+        fetch("?url=acad/exerciseNumberDrillItems&exercise_id=" + exerciseId)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.success && Array.isArray(data.items) && data.items.length) {
+                    data.items.forEach(function (it) { addRow(it.texto_en, it.number); });
+                } else {
+                    addRow("", ""); addRow("", "");
+                }
+            })
+            .catch(function () { addRow("", ""); addRow("", ""); });
+
+        qs("#acadNumDrillAdd", container).addEventListener("click", function () { addRow("", ""); });
+
+        qs("#acadNumDrillSave", container).addEventListener("click", function () {
+            var items = [];
+            list.querySelectorAll(".acad-numdrill-row").forEach(function (row) {
+                items.push({
+                    texto_en: row.querySelector(".acad-numdrill-row-text").value,
+                    number: Number(row.querySelector(".acad-numdrill-row-number").value || 0),
+                });
+            });
+
+            var status = qs("#acadNumDrillSaveStatus", container);
+            status.textContent = "Saving...";
+
+            var body = new URLSearchParams();
+            body.set("exercise_id", String(exerciseId));
+            body.set("items", JSON.stringify(items));
+
+            fetch("?url=acad/exerciseNumberDrillItems", { method: "POST", body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    status.textContent = data.message || (data.success ? "Saved." : "Error.");
+                })
+                .catch(function () { status.textContent = "Network error."; });
+        });
+
+        qs("#acadNumDrillGenerateAudio", container).addEventListener("click", function () {
+            var status = qs("#acadNumDrillAudioStatus", container);
+            var btn = qs("#acadNumDrillGenerateAudio", container);
+            status.textContent = "Generating audio for all numbers… this can take a bit.";
+            btn.disabled = true;
+
+            var body = new URLSearchParams();
+            body.set("exercise_id", String(exerciseId));
+            body.set("generate_number_drill", "1");
+
+            fetch("?url=acad/exerciseReferenceAudio", { method: "POST", body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    status.textContent = data.message || (data.success ? "Generated." : "Error.");
+                    btn.disabled = false;
+                })
+                .catch(function () {
+                    status.textContent = "Network error.";
+                    btn.disabled = false;
+                });
+        });
+    }
+
+    /**
      * Lista de N audios de referencia del ejercicio, cada uno con reproductor
      * y botón de borrar, más un panel para agregar uno nuevo (grabado en el
      * navegador con MediaRecorder, igual que el widget del estudiante, o
@@ -1142,7 +1239,7 @@
         var sections = ensureSections(panel);
         var typeCode = currentExerciseTypeCode();
 
-        if (typeCode === "DIALOGUE" || typeCode === "SPELLING" || typeCode === "CLOCK") {
+        if (typeCode === "DIALOGUE" || typeCode === "SPELLING" || typeCode === "CLOCK" || typeCode === "NUMBER_DRILL") {
             // El audio de un diálogo/spelling se genera en bloque (emparejado
             // por orden) desde el propio editor de turnos/palabras — el
             // gestor genérico de audio suelto no aplica aquí.
@@ -1167,6 +1264,8 @@
             renderSpellingEditor(sections.options, exerciseId);
         } else if (typeCode === "CLOCK") {
             renderClockEditor(sections.options, exerciseId);
+        } else if (typeCode === "NUMBER_DRILL") {
+            renderNumberDrillEditor(sections.options, exerciseId);
         } else {
             sections.options.innerHTML = "";
         }
