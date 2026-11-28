@@ -29,18 +29,38 @@ class AcadPracticeViewService
      *     audioSlotAttempts: array<int,?array<string,mixed>>,
      *     tongueTwisterHistory: array<int,list<array<string,mixed>>>,
      *     dialogueRole: int,
-     *     dialogueTurns: list<array<string,mixed>>
+     *     dialogueTurns: list<array<string,mixed>>,
+     *     categorizeCategories: list<array<string,mixed>>,
+     *     categorizeItems: list<array<string,mixed>>
      * }
      */
     public function buildViewData(int $empresaId, int $usuarioId, int $exerciseId, array $getParams): array
     {
         $exercise = $exerciseId > 0 ? $this->repo->findExercise($empresaId, $exerciseId) : null;
         $options = [];
-        if ($exercise !== null && in_array($exercise['exercise_type_codigo'], ['MULTIPLE_CHOICE', 'FILL_BLANKS', 'SENTENCE_ORDER', 'DIALOGUE', 'TRUE_FALSE_FIX'], true)) {
+        if ($exercise !== null && in_array($exercise['exercise_type_codigo'], ['MULTIPLE_CHOICE', 'FILL_BLANKS', 'SENTENCE_ORDER', 'DIALOGUE', 'TRUE_FALSE_FIX', 'CATEGORIZE'], true)) {
             $options = $this->repo->getOptionsByExercise($exerciseId);
             if (in_array($exercise['exercise_type_codigo'], ['FILL_BLANKS', 'SENTENCE_ORDER'], true)) {
                 shuffle($options);
             }
+        }
+
+        // CATEGORIZE: separa categorías (blank_index NULL) de items a
+        // clasificar (blank_index = categoría correcta), preservando el
+        // orden de las categorías tal como las definió el admin pero
+        // mezclando los items al azar — mezclar $options completo (como
+        // arriba) revolvería también las categorías.
+        $categorizeCategories = [];
+        $categorizeItems = [];
+        if ($exercise !== null && $exercise['exercise_type_codigo'] === 'CATEGORIZE') {
+            foreach ($options as $o) {
+                if ($o['blank_index'] === null) {
+                    $categorizeCategories[] = $o;
+                } else {
+                    $categorizeItems[] = $o;
+                }
+            }
+            shuffle($categorizeItems);
         }
         $lastAttempt = $exercise !== null
             ? $this->repo->findLatestAttempt($empresaId, $exerciseId, $usuarioId)
@@ -93,7 +113,8 @@ class AcadPracticeViewService
 
         return compact(
             'exercise', 'options', 'lastAttempt', 'displayPrompt', 'scaffoldColumns',
-            'referenceAudios', 'audioSlotAttempts', 'tongueTwisterHistory', 'dialogueRole', 'dialogueTurns'
+            'referenceAudios', 'audioSlotAttempts', 'tongueTwisterHistory', 'dialogueRole', 'dialogueTurns',
+            'categorizeCategories', 'categorizeItems'
         );
     }
 

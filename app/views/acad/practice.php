@@ -9,6 +9,8 @@
 /** @var list<array<string, mixed>> $dialogueTurns */
 /** @var string $displayPrompt */
 /** @var list<string> $scaffoldColumns */
+/** @var list<array<string, mixed>> $categorizeCategories */
+/** @var list<array<string, mixed>> $categorizeItems */
 
 if (!function_exists('acadH')) {
     function acadH(?string $v): string
@@ -24,6 +26,7 @@ $isSentenceOrder = $exercise !== null && $exercise['exercise_type_codigo'] === '
 $isTongueTwister = $exercise !== null && $exercise['exercise_type_codigo'] === 'TONGUE_TWISTER';
 $isDialogue = $exercise !== null && $exercise['exercise_type_codigo'] === 'DIALOGUE';
 $isTrueFalseFix = $exercise !== null && $exercise['exercise_type_codigo'] === 'TRUE_FALSE_FIX';
+$isCategorize = $exercise !== null && $exercise['exercise_type_codigo'] === 'CATEGORIZE';
 ?>
 <div class="module-container">
     <?php if (!$exercise): ?>
@@ -296,6 +299,24 @@ $isTrueFalseFix = $exercise !== null && $exercise['exercise_type_codigo'] === 'T
                     <button type="button" id="acadTrueFalseSubmit" class="sgd-doc-btn sgd-doc-btn-primary" style="margin-top:10px;">Submit answer</button>
                 <?php endif; ?>
                 <p id="acadTrueFalseStatus" class="field-note"></p>
+            <?php elseif ($isCategorize): ?>
+                <?php if ($categorizeCategories === [] || $categorizeItems === []): ?>
+                    <p class="sgd-doc-empty">This exercise is not configured yet (no categories or items).</p>
+                <?php else: ?>
+                    <?php foreach ($categorizeItems as $it): ?>
+                        <div class="acad-cat-item" data-option-id="<?= (int)$it['id'] ?>">
+                            <span class="acad-cat-text"><?= acadH($it['texto_en']) ?></span>
+                            <select class="acad-cat-select form-input">
+                                <option value="">-- choose category --</option>
+                                <?php foreach ($categorizeCategories as $i => $cat): ?>
+                                    <option value="<?= $i + 1 ?>"><?= acadH($cat['texto_en']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    <?php endforeach; ?>
+                    <button type="button" id="acadCategorizeSubmit" class="sgd-doc-btn sgd-doc-btn-primary" style="margin-top:10px;">Submit answer</button>
+                <?php endif; ?>
+                <p id="acadCategorizeStatus" class="field-note"></p>
             <?php endif; ?>
         </section>
     <?php endif; ?>
