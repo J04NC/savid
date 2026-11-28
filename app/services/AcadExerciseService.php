@@ -229,6 +229,96 @@ class AcadExerciseService
     }
 
     /**
+     * Catálogo de TODOS los audios de referencia vivos del módulo (de
+     * cualquier ejercicio), para la "biblioteca de audios" del admin: ver
+     * qué ya existe antes de regrabar/resubir uno nuevo, y reutilizarlo en
+     * otro ejercicio con linkReferenceAudio().
+     *
+     * @param array<string, mixed> $query
+     * @return array<string, mixed>
+     */
+    public function audioLibrary(array $query): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        $unitId = isset($query['unit_id']) && $query['unit_id'] !== '' ? (int)$query['unit_id'] : null;
+        $lessonId = isset($query['lesson_id']) && $query['lesson_id'] !== '' ? (int)$query['lesson_id'] : null;
+        $search = trim((string)($query['q'] ?? ''));
+
+        $audios = $this->repo->listReferenceAudioCatalog($empresaId, $unitId, $lessonId, $search !== '' ? $search : null);
+
+        return ['success' => true, 'audios' => $audios];
+    }
+
+    /**
+     * Reutiliza un audio de referencia ya existente (de cualquier ejercicio
+     * de la misma empresa) vinculándolo también al ejercicio destino: copia
+     * el archivo físico (el original queda intacto, por si el otro ejercicio
+     * lo sigue necesitando) e inserta una fila nueva en
+     * acad_exercise_reference_audio apuntando al destino.
+     *
+     * @param array<string, mixed> $post
+     * @param array<string, mixed> $query
+     * @return array<string, mixed>
+     */
+    public function linkReferenceAudio(array $post, array $query): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        if (!$this->scope->canAccessEmpresa($empresaId, $query)) {
+            return ['success' => false, 'message' => 'No access to this company.'];
+        }
+
+        $targetExerciseId = (int)($post['target_exercise_id'] ?? 0);
+        if ($targetExerciseId <= 0 || $this->repo->findExercise($empresaId, $targetExerciseId) === null) {
+            return ['success' => false, 'message' => 'Target exercise not found.'];
+        }
+
+        $sourceAudioId = (int)($post['source_audio_id'] ?? 0);
+        $source = $sourceAudioId > 0 ? $this->repo->findReferenceAudioWithEmpresa($empresaId, $sourceAudioId) : null;
+        if ($source === null) {
+            return ['success' => false, 'message' => 'Source audio not found.'];
+        }
+
+        $sourceLocalPath = StorageService::instance()->localPath((string)$source['ruta']);
+        if ($sourceLocalPath === null || !is_file($sourceLocalPath)) {
+            return ['success' => false, 'message' => 'Source audio file is missing on disk.'];
+        }
+
+        $bytes = (int)$source['tamano_bytes'];
+        if ((new AcadMediaQuotaService())->wouldExceed($bytes)) {
+            return ['success' => false, 'message' => 'Audio storage limit reached. Contact an administrator.'];
+        }
+
+        $ext = strtolower(pathinfo($sourceLocalPath, PATHINFO_EXTENSION) ?: 'mp3');
+        $name = 'ref_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        $path = StorageService::instance()->putLocalFile(
+            StorageService::ZONE_ACAD_MEDIA,
+            $name,
+            $sourceLocalPath,
+            false,
+            $empresaId,
+            $targetExerciseId
+        );
+        if ($path === null) {
+            return ['success' => false, 'message' => 'Could not copy the audio file.'];
+        }
+
+        $label = $source['texto_en'] !== null ? (string)$source['texto_en'] : null;
+        $id = $this->appendReferenceAudio($targetExerciseId, $label, $path, $bytes);
+
+        return ['success' => true, 'message' => 'Audio linked.', 'id' => $id, 'path' => $path];
+    }
+
+    /**
      * Inserta un audio de referencia al final del orden actual del ejercicio
      * (mismo criterio "siguiente múltiplo de 10" usado por addReferenceAudio
      * y generateReferenceAudio).

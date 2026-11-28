@@ -325,6 +325,29 @@ class AcadController
     }
 
     /**
+     * JSON: catálogo de TODOS los audios de referencia del módulo (no solo
+     * los de un ejercicio), para la "biblioteca de audios" del admin. GET
+     * lista (filtros opcionales unit_id/lesson_id/q); POST con
+     * source_audio_id + target_exercise_id vincula uno existente al destino.
+     */
+    public function audioLibrary(): void
+    {
+        if (!PermisoService::can('acad_exercise', 'configurar')) {
+            $this->jsonResponse(['success' => false, 'message' => 'No permission.']);
+
+            return;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $this->jsonResponse($this->exerciseService->linkReferenceAudio($_POST, $_GET));
+
+            return;
+        }
+
+        $this->jsonResponse($this->exerciseService->audioLibrary($_GET));
+    }
+
+    /**
      * Entrega la grabación de voz de un intento (?url=acad/audioIntento/ID).
      * La autorización (dueño o quien califica, misma empresa) vive en
      * AcadAttemptService; aquí solo se emiten las cabeceras HTTP. Soporta
