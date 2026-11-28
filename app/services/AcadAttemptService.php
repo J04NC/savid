@@ -89,6 +89,7 @@ class AcadAttemptService
             'SENTENCE_ORDER' => $this->submitSentenceOrder($empresaId, $usuarioId, $exercise, $post),
             'TRUE_FALSE_FIX' => $this->submitTrueFalseFix($empresaId, $usuarioId, $exercise, $post),
             'CATEGORIZE' => $this->submitCategorize($empresaId, $usuarioId, $exercise, $post),
+            'SPELLING' => $this->submitSpelling($empresaId, $usuarioId, $exercise, $post),
             default => ['success' => false, 'message' => 'Use the audio upload endpoint for this exercise type.'],
         };
     }
@@ -399,6 +400,64 @@ class AcadAttemptService
         foreach ($correctByItem as $optionId => $categoryIndex) {
             $given = (int)($submitted[(string)$optionId] ?? $submitted[$optionId] ?? 0);
             if ($given === $categoryIndex) {
+                $correctCount++;
+            }
+        }
+
+        $maxScore = (float)$exercise['max_score'];
+        $score = round(($correctCount / $total) * $maxScore, 2);
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s.v');
+
+        $attemptId = $this->repo->insertAttempt([
+            'empresa_id' => $empresaId,
+            'exercise_id' => (int)$exercise['id'],
+            'usuario_id' => $usuarioId,
+            'iniciado_at' => $now,
+            'enviado_at' => $now,
+            'respuesta_texto' => json_encode($submitted, JSON_UNESCAPED_UNICODE),
+            'score' => $score,
+            'calificado_at' => $now,
+            'estado_id' => AcadRepository::ESTADO_AUTO_CALIFICADO,
+        ]);
+
+        return [
+            'success' => true,
+            'message' => $correctCount === $total ? 'All correct!' : "{$correctCount} of {$total} correct.",
+            'attempt_id' => $attemptId,
+            'correct_count' => $correctCount,
+            'total' => $total,
+            'score' => $score,
+            'max_score' => $maxScore,
+        ];
+    }
+
+    /**
+     * "Spelling": compara lo que el estudiante escribió para cada palabra
+     * contra su texto_en real (sin distinguir mayúsculas/minúsculas, sin
+     * espacios al inicio/final). Autocalifica al instante, igual que Fill
+     * in the blanks.
+     *
+     * @param array<string, mixed> $exercise
+     */
+    private function submitSpelling(int $empresaId, int $usuarioId, array $exercise, array $post): array
+    {
+        $submitted = json_decode((string)($post['answers'] ?? '{}'), true);
+        if (!is_array($submitted)) {
+            $submitted = [];
+        }
+
+        $words = $this->repo->getOptionsByExercise((int)$exercise['id']);
+        $total = count($words);
+        if ($total === 0) {
+            return ['success' => false, 'message' => 'This exercise has no words configured yet.'];
+        }
+
+        $correctCount = 0;
+        foreach ($words as $word) {
+            $optionId = (int)$word['id'];
+            $given = mb_strtolower(trim((string)($submitted[(string)$optionId] ?? $submitted[$optionId] ?? '')));
+            $expected = mb_strtolower(trim((string)$word['texto_en']));
+            if ($given !== '' && $given === $expected) {
                 $correctCount++;
             }
         }
