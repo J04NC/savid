@@ -638,6 +638,99 @@
     }
 
     /**
+     * "Spelling": lista de palabras a deletrear, cada una con un audio TTS
+     * propio (emparejado por orden, igual que los turnos de DIALOGUE). El
+     * audio se regenera EN BLOQUE con un solo botón después de guardar las
+     * palabras — como con DIALOGUE, el panel genérico de audio suelto no
+     * aplica aquí (refresh() lo oculta para este tipo).
+     */
+    function renderSpellingEditor(container, exerciseId) {
+        container.innerHTML =
+            "<h3>Words to spell</h3>" +
+            '<p class="crud-hint">Add each word, save, then generate the audio below. The word text is never shown to the student — only heard.</p>' +
+            "<div id=\"acadSpellList\"></div>" +
+            "<button type=\"button\" id=\"acadSpellAdd\" class=\"sgd-doc-btn\">＋ Add word</button> " +
+            "<button type=\"button\" id=\"acadSpellSave\" class=\"sgd-doc-btn sgd-doc-btn-primary\">Save words</button> " +
+            "<span id=\"acadSpellSaveStatus\"></span>" +
+            '<div style="margin-top:16px;padding-top:10px;border-top:1px dashed #444;">' +
+            "<h4>Generate audio</h4>" +
+            '<p class="crud-hint">Save the words first. This regenerates ALL word audio at once, in the order above.</p>' +
+            '<button type="button" id="acadSpellGenerateAudio" class="sgd-doc-btn sgd-doc-btn-primary">🔊 Generate audio for all words</button> ' +
+            '<span id="acadSpellAudioStatus"></span>' +
+            "</div>";
+
+        var list = qs("#acadSpellList", container);
+
+        function addRow(texto) {
+            var row = document.createElement("div");
+            row.className = "acad-spell-row";
+            row.style.margin = "6px 0";
+            row.innerHTML =
+                '<input type="text" class="acad-spell-row-text form-input" style="width:40%" placeholder="Word, e.g. necessary" value="">' +
+                ' <button type="button" class="acad-spell-row-remove sgd-doc-btn sgd-doc-btn-danger">✕</button>';
+            row.querySelector(".acad-spell-row-text").value = texto || "";
+            row.querySelector(".acad-spell-row-remove").addEventListener("click", function () { row.remove(); });
+            list.appendChild(row);
+        }
+
+        fetch("?url=acad/exerciseSpellingWords&exercise_id=" + exerciseId)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.success && Array.isArray(data.words) && data.words.length) {
+                    data.words.forEach(function (w) { addRow(w.texto_en); });
+                } else {
+                    addRow(""); addRow("");
+                }
+            })
+            .catch(function () { addRow(""); addRow(""); });
+
+        qs("#acadSpellAdd", container).addEventListener("click", function () { addRow(""); });
+
+        qs("#acadSpellSave", container).addEventListener("click", function () {
+            var words = [];
+            list.querySelectorAll(".acad-spell-row").forEach(function (row) {
+                words.push(row.querySelector(".acad-spell-row-text").value);
+            });
+
+            var status = qs("#acadSpellSaveStatus", container);
+            status.textContent = "Saving...";
+
+            var body = new URLSearchParams();
+            body.set("exercise_id", String(exerciseId));
+            body.set("words", JSON.stringify(words));
+
+            fetch("?url=acad/exerciseSpellingWords", { method: "POST", body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    status.textContent = data.message || (data.success ? "Saved." : "Error.");
+                })
+                .catch(function () { status.textContent = "Network error."; });
+        });
+
+        qs("#acadSpellGenerateAudio", container).addEventListener("click", function () {
+            var status = qs("#acadSpellAudioStatus", container);
+            var btn = qs("#acadSpellGenerateAudio", container);
+            status.textContent = "Generating audio for all words… this can take a bit.";
+            btn.disabled = true;
+
+            var body = new URLSearchParams();
+            body.set("exercise_id", String(exerciseId));
+            body.set("generate_spelling", "1");
+
+            fetch("?url=acad/exerciseReferenceAudio", { method: "POST", body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    status.textContent = data.message || (data.success ? "Generated." : "Error.");
+                    btn.disabled = false;
+                })
+                .catch(function () {
+                    status.textContent = "Network error.";
+                    btn.disabled = false;
+                });
+        });
+    }
+
+    /**
      * Lista de N audios de referencia del ejercicio, cada uno con reproductor
      * y botón de borrar, más un panel para agregar uno nuevo (grabado en el
      * navegador con MediaRecorder, igual que el widget del estudiante, o
@@ -948,10 +1041,10 @@
         var sections = ensureSections(panel);
         var typeCode = currentExerciseTypeCode();
 
-        if (typeCode === "DIALOGUE") {
-            // El audio de un diálogo se genera en bloque (un turno = un
-            // audio, emparejados por orden) desde el propio editor de
-            // turnos — el gestor genérico de audio suelto no aplica aquí.
+        if (typeCode === "DIALOGUE" || typeCode === "SPELLING") {
+            // El audio de un diálogo/spelling se genera en bloque (emparejado
+            // por orden) desde el propio editor de turnos/palabras — el
+            // gestor genérico de audio suelto no aplica aquí.
             sections.audio.innerHTML = "";
         } else {
             renderReferenceAudioManager(sections.audio, exerciseId);
@@ -969,6 +1062,8 @@
             renderTrueFalseEditor(sections.options, exerciseId);
         } else if (typeCode === "CATEGORIZE") {
             renderCategorizeEditor(sections.options, exerciseId);
+        } else if (typeCode === "SPELLING") {
+            renderSpellingEditor(sections.options, exerciseId);
         } else {
             sections.options.innerHTML = "";
         }
