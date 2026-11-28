@@ -90,6 +90,7 @@ class AcadAttemptService
             'TRUE_FALSE_FIX' => $this->submitTrueFalseFix($empresaId, $usuarioId, $exercise, $post),
             'CATEGORIZE' => $this->submitCategorize($empresaId, $usuarioId, $exercise, $post),
             'SPELLING' => $this->submitSpelling($empresaId, $usuarioId, $exercise, $post),
+            'CLOCK' => $this->submitClock($empresaId, $usuarioId, $exercise, $post),
             default => ['success' => false, 'message' => 'Use the audio upload endpoint for this exercise type.'],
         };
     }
@@ -458,6 +459,63 @@ class AcadAttemptService
             $given = mb_strtolower(trim((string)($submitted[(string)$optionId] ?? $submitted[$optionId] ?? '')));
             $expected = mb_strtolower(trim((string)$word['texto_en']));
             if ($given !== '' && $given === $expected) {
+                $correctCount++;
+            }
+        }
+
+        $maxScore = (float)$exercise['max_score'];
+        $score = round(($correctCount / $total) * $maxScore, 2);
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s.v');
+
+        $attemptId = $this->repo->insertAttempt([
+            'empresa_id' => $empresaId,
+            'exercise_id' => (int)$exercise['id'],
+            'usuario_id' => $usuarioId,
+            'iniciado_at' => $now,
+            'enviado_at' => $now,
+            'respuesta_texto' => json_encode($submitted, JSON_UNESCAPED_UNICODE),
+            'score' => $score,
+            'calificado_at' => $now,
+            'estado_id' => AcadRepository::ESTADO_AUTO_CALIFICADO,
+        ]);
+
+        return [
+            'success' => true,
+            'message' => $correctCount === $total ? 'All correct!' : "{$correctCount} of {$total} correct.",
+            'attempt_id' => $attemptId,
+            'correct_count' => $correctCount,
+            'total' => $total,
+            'score' => $score,
+            'max_score' => $maxScore,
+        ];
+    }
+
+    /**
+     * "Clock": compara la hora que el estudiante escribió (formato digital
+     * "H:MM" o "HH:MM") contra el blank_index (hora*100+minuto) real de
+     * cada item. Un formato inválido simplemente cuenta como incorrecto,
+     * no como error. Autocalifica al instante, igual que Spelling.
+     *
+     * @param array<string, mixed> $exercise
+     */
+    private function submitClock(int $empresaId, int $usuarioId, array $exercise, array $post): array
+    {
+        $submitted = json_decode((string)($post['answers'] ?? '{}'), true);
+        if (!is_array($submitted)) {
+            $submitted = [];
+        }
+
+        $items = $this->repo->getOptionsByExercise((int)$exercise['id']);
+        $total = count($items);
+        if ($total === 0) {
+            return ['success' => false, 'message' => 'This exercise has no times configured yet.'];
+        }
+
+        $correctCount = 0;
+        foreach ($items as $item) {
+            $optionId = (int)$item['id'];
+            $given = trim((string)($submitted[(string)$optionId] ?? $submitted[$optionId] ?? ''));
+            if (preg_match('/^(\d{1,2}):(\d{2})$/', $given, $m) && ((int)$m[1] * 100 + (int)$m[2]) === (int)$item['blank_index']) {
                 $correctCount++;
             }
         }
