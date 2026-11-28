@@ -633,4 +633,92 @@ class AcadExerciseOptionService
             'message' => 'Saved ' . count($clean) . ' word(s). The audio below no longer matches — regenerate it.',
         ];
     }
+
+    /**
+     * "Clock": misma tabla acad_exercise_option otra vez — cada fila es una
+     * hora a identificar. texto_en = la frase que se sintetiza por TTS
+     * (nunca se muestra al estudiante); blank_index = hora*100+minuto
+     * correctos (ej. 4:15 -> 415). El audio se genera aparte, en bloque,
+     * desde AcadExerciseService::generateClockAudio() — igual que Spelling.
+     *
+     * @return array<string, mixed>
+     */
+    public function listClockItems(int $exerciseId, array $query = []): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        $exercise = $this->repo->findExercise($empresaId, $exerciseId);
+        if ($exercise === null) {
+            return ['success' => false, 'message' => 'Exercise not found.'];
+        }
+
+        $items = array_map(static function (array $o) {
+            $code = (int)$o['blank_index'];
+
+            return [
+                'id' => (int)$o['id'],
+                'texto_en' => (string)$o['texto_en'],
+                'hour' => intdiv($code, 100),
+                'minute' => $code % 100,
+                'orden' => (int)$o['orden'],
+            ];
+        }, $this->repo->getOptionsByExercise($exerciseId));
+
+        return ['success' => true, 'items' => $items];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     * @return array<string, mixed>
+     */
+    public function saveClockItems(int $exerciseId, array $items, array $query = []): array
+    {
+        try {
+            $empresaId = $this->scope->requireEmpresaId($query);
+        } catch (RuntimeException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
+        $exercise = $this->repo->findExercise($empresaId, $exerciseId);
+        if ($exercise === null) {
+            return ['success' => false, 'message' => 'Exercise not found.'];
+        }
+
+        $clean = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $texto = trim((string)($item['texto_en'] ?? ''));
+            if ($texto === '') {
+                continue;
+            }
+            $hour = (int)($item['hour'] ?? 0);
+            $minute = (int)($item['minute'] ?? -1);
+            if ($hour < 1 || $hour > 12 || $minute < 0 || $minute > 59) {
+                return ['success' => false, 'message' => 'Item "' . mb_substr($texto, 0, 40) . '" has an invalid hour/minute.'];
+            }
+            $clean[] = ['texto_en' => mb_substr($texto, 0, 500), 'code' => $hour * 100 + $minute];
+        }
+
+        if ($clean === []) {
+            return ['success' => false, 'message' => 'Add at least one time.'];
+        }
+
+        $this->repo->deleteOptionsByExercise($exerciseId);
+        $orden = 10;
+        foreach ($clean as $item) {
+            $this->repo->insertOption($exerciseId, $item['texto_en'], true, $orden, $item['code']);
+            $orden += 10;
+        }
+
+        return [
+            'success' => true,
+            'message' => 'Saved ' . count($clean) . ' time(s). The audio below no longer matches — regenerate it.',
+        ];
+    }
 }
