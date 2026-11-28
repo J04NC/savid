@@ -731,6 +731,107 @@
     }
 
     /**
+     * "Clock": lista de horas a identificar, cada una con la frase que se
+     * sintetiza por TTS ("It's four fifteen.") + hora (1-12) + minuto
+     * (0-59) correctos. Mismo patrón de generación de audio en bloque que
+     * renderSpellingEditor() — refresh() también oculta el panel genérico
+     * de audio suelto para este tipo.
+     */
+    function renderClockEditor(container, exerciseId) {
+        container.innerHTML =
+            "<h3>Times to identify</h3>" +
+            '<p class="crud-hint">For each time, write the phrase to speak (e.g. "It\'s four fifteen.") and the correct hour/minute. Save, then generate the audio below.</p>' +
+            "<div id=\"acadClockList\"></div>" +
+            "<button type=\"button\" id=\"acadClockAdd\" class=\"sgd-doc-btn\">＋ Add time</button> " +
+            "<button type=\"button\" id=\"acadClockSave\" class=\"sgd-doc-btn sgd-doc-btn-primary\">Save times</button> " +
+            "<span id=\"acadClockSaveStatus\"></span>" +
+            '<div style="margin-top:16px;padding-top:10px;border-top:1px dashed #444;">' +
+            "<h4>Generate audio</h4>" +
+            '<p class="crud-hint">Save the times first. This regenerates ALL audio at once, in the order above.</p>' +
+            '<button type="button" id="acadClockGenerateAudio" class="sgd-doc-btn sgd-doc-btn-primary">🔊 Generate audio for all times</button> ' +
+            '<span id="acadClockAudioStatus"></span>' +
+            "</div>";
+
+        var list = qs("#acadClockList", container);
+
+        function addRow(texto, hour, minute) {
+            var row = document.createElement("div");
+            row.className = "acad-clock-row";
+            row.style.margin = "6px 0";
+            row.innerHTML =
+                '<input type="text" class="acad-clock-row-text form-input" style="width:35%" placeholder="Phrase to speak, e.g. It\'s four fifteen." value="">' +
+                ' <input type="number" class="acad-clock-row-hour form-input" style="width:60px" min="1" max="12" placeholder="hour">' +
+                ' : <input type="number" class="acad-clock-row-minute form-input" style="width:60px" min="0" max="59" placeholder="min">' +
+                ' <button type="button" class="acad-clock-row-remove sgd-doc-btn sgd-doc-btn-danger">✕</button>';
+            row.querySelector(".acad-clock-row-text").value = texto || "";
+            row.querySelector(".acad-clock-row-hour").value = hour || "";
+            row.querySelector(".acad-clock-row-minute").value = (minute === undefined || minute === null) ? "" : minute;
+            row.querySelector(".acad-clock-row-remove").addEventListener("click", function () { row.remove(); });
+            list.appendChild(row);
+        }
+
+        fetch("?url=acad/exerciseClockItems&exercise_id=" + exerciseId)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.success && Array.isArray(data.items) && data.items.length) {
+                    data.items.forEach(function (it) { addRow(it.texto_en, it.hour, it.minute); });
+                } else {
+                    addRow("", "", ""); addRow("", "", "");
+                }
+            })
+            .catch(function () { addRow("", "", ""); addRow("", "", ""); });
+
+        qs("#acadClockAdd", container).addEventListener("click", function () { addRow("", "", ""); });
+
+        qs("#acadClockSave", container).addEventListener("click", function () {
+            var items = [];
+            list.querySelectorAll(".acad-clock-row").forEach(function (row) {
+                items.push({
+                    texto_en: row.querySelector(".acad-clock-row-text").value,
+                    hour: Number(row.querySelector(".acad-clock-row-hour").value || 0),
+                    minute: Number(row.querySelector(".acad-clock-row-minute").value || 0),
+                });
+            });
+
+            var status = qs("#acadClockSaveStatus", container);
+            status.textContent = "Saving...";
+
+            var body = new URLSearchParams();
+            body.set("exercise_id", String(exerciseId));
+            body.set("items", JSON.stringify(items));
+
+            fetch("?url=acad/exerciseClockItems", { method: "POST", body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    status.textContent = data.message || (data.success ? "Saved." : "Error.");
+                })
+                .catch(function () { status.textContent = "Network error."; });
+        });
+
+        qs("#acadClockGenerateAudio", container).addEventListener("click", function () {
+            var status = qs("#acadClockAudioStatus", container);
+            var btn = qs("#acadClockGenerateAudio", container);
+            status.textContent = "Generating audio for all times… this can take a bit.";
+            btn.disabled = true;
+
+            var body = new URLSearchParams();
+            body.set("exercise_id", String(exerciseId));
+            body.set("generate_clock", "1");
+
+            fetch("?url=acad/exerciseReferenceAudio", { method: "POST", body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    status.textContent = data.message || (data.success ? "Generated." : "Error.");
+                    btn.disabled = false;
+                })
+                .catch(function () {
+                    status.textContent = "Network error.";
+                    btn.disabled = false;
+                });
+        });
+    }
+
+    /**
      * Lista de N audios de referencia del ejercicio, cada uno con reproductor
      * y botón de borrar, más un panel para agregar uno nuevo (grabado en el
      * navegador con MediaRecorder, igual que el widget del estudiante, o
@@ -1041,7 +1142,7 @@
         var sections = ensureSections(panel);
         var typeCode = currentExerciseTypeCode();
 
-        if (typeCode === "DIALOGUE" || typeCode === "SPELLING") {
+        if (typeCode === "DIALOGUE" || typeCode === "SPELLING" || typeCode === "CLOCK") {
             // El audio de un diálogo/spelling se genera en bloque (emparejado
             // por orden) desde el propio editor de turnos/palabras — el
             // gestor genérico de audio suelto no aplica aquí.
@@ -1064,6 +1165,8 @@
             renderCategorizeEditor(sections.options, exerciseId);
         } else if (typeCode === "SPELLING") {
             renderSpellingEditor(sections.options, exerciseId);
+        } else if (typeCode === "CLOCK") {
+            renderClockEditor(sections.options, exerciseId);
         } else {
             sections.options.innerHTML = "";
         }
