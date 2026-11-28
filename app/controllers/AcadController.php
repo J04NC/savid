@@ -97,6 +97,7 @@ class AcadController
         $categorizeCategories = $data['categorizeCategories'];
         $categorizeItems = $data['categorizeItems'];
         $spellingWords = $data['spellingWords'];
+        $clockItems = $data['clockItems'];
 
         $breadcrumb = $this->moduleService->buildBreadcrumbForRuta('acad/practice');
 
@@ -354,6 +355,38 @@ class AcadController
     }
 
     /**
+     * JSON: items (CLOCK) de un ejercicio de decir la hora (acción
+     * "configurar" embebida en el CRUD genérico de acad_exercise, igual
+     * que las demás exerciseX()). El audio por item se genera/borra aparte
+     * vía exerciseReferenceAudio (flag generate_clock).
+     */
+    public function exerciseClockItems(): void
+    {
+        $exerciseId = (int)($_GET['exercise_id'] ?? $_POST['exercise_id'] ?? 0);
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!PermisoService::can('acad_exercise', 'configurar')) {
+                $this->jsonResponse(['success' => false, 'message' => 'No permission.']);
+
+                return;
+            }
+            $items = json_decode((string)($_POST['items'] ?? '[]'), true);
+            $result = $this->optionService->saveClockItems($exerciseId, is_array($items) ? $items : [], $_GET);
+            $this->jsonResponse($result);
+
+            return;
+        }
+
+        if (!PermisoService::can('acad_exercise', 'configurar')) {
+            $this->jsonResponse(['success' => false, 'message' => 'No permission.']);
+
+            return;
+        }
+
+        $this->jsonResponse($this->optionService->listClockItems($exerciseId, $_GET));
+    }
+
+    /**
      * JSON: audios de referencia de un ejercicio (N por ejercicio).
      * GET lista, POST con "archivo" agrega uno nuevo (grabado o subido),
      * POST con "generate_text" lo genera con texto a voz, POST con
@@ -383,6 +416,12 @@ class AcadController
 
             if (!empty($_POST['generate_spelling'] ?? '')) {
                 $this->jsonResponse($this->exerciseService->generateSpellingAudio($_POST, $_GET));
+
+                return;
+            }
+
+            if (!empty($_POST['generate_clock'] ?? '')) {
+                $this->jsonResponse($this->exerciseService->generateClockAudio($_POST, $_GET));
 
                 return;
             }

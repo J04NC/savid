@@ -216,7 +216,7 @@ class Router
          * mismo permiso que cada metodo del controller ya vuelve a revisar
          * internamente.
          */
-        $acadExerciseConfigJsonMethods = ['exerciseOptions', 'exerciseWordBank', 'exerciseSentenceOrder', 'exerciseDialogueTurns', 'exerciseTrueFalseStatements', 'exerciseCategorize', 'exerciseSpellingWords', 'exerciseReferenceAudio', 'audioLibrary'];
+        $acadExerciseConfigJsonMethods = ['exerciseOptions', 'exerciseWordBank', 'exerciseSentenceOrder', 'exerciseDialogueTurns', 'exerciseTrueFalseStatements', 'exerciseCategorize', 'exerciseSpellingWords', 'exerciseClockItems', 'exerciseReferenceAudio', 'audioLibrary'];
 
         /* Latido de actividad: para todo usuario logueado, no solo quien puede ver el reporte de sesiones. */
         $sesionesJsonMethods = ['ping'];
