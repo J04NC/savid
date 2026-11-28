@@ -103,6 +103,7 @@
     initCategorize();
     initSpelling();
     initClock();
+    initNumberDrill();
 
     function initAudioSlot(slotEl) {
         var referenceAudioId = slotEl.getAttribute("data-reference-audio-id");
@@ -873,6 +874,58 @@
                 })
                 .catch(function () {
                     clockSetStatus("Network error.");
+                    submitBtn.disabled = false;
+                });
+        });
+    }
+
+    function initNumberDrill() {
+        var items = document.querySelectorAll(".acad-numdrill-item");
+        var submitBtn = document.getElementById("acadNumberDrillSubmit");
+        var numStatus = document.getElementById("acadNumberDrillStatus");
+        if (!items.length || !submitBtn) return;
+
+        function numSetStatus(text) {
+            if (numStatus) numStatus.textContent = text;
+        }
+
+        submitBtn.addEventListener("click", function () {
+            var answers = {};
+            var missing = 0;
+            items.forEach(function (itemEl) {
+                var input = itemEl.querySelector(".acad-numdrill-input");
+                var value = (input ? input.value : "").trim();
+                if (!value) {
+                    missing++;
+                    return;
+                }
+                answers[itemEl.getAttribute("data-option-id")] = value;
+            });
+
+            if (missing > 0) {
+                numSetStatus("Write a number for every item first.");
+                return;
+            }
+
+            var body = new URLSearchParams();
+            body.set("exercise_id", exerciseId);
+            body.set("answers", JSON.stringify(answers));
+
+            numSetStatus("Submitting...");
+            submitBtn.disabled = true;
+
+            fetch("?url=acad/practice", { method: "POST", body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.success) {
+                        numSetStatus(data.message + " (" + data.score + "/" + data.max_score + ")");
+                    } else {
+                        numSetStatus(data.message || "Error submitting answer.");
+                        submitBtn.disabled = false;
+                    }
+                })
+                .catch(function () {
+                    numSetStatus("Network error.");
                     submitBtn.disabled = false;
                 });
         });
