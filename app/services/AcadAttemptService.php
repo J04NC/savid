@@ -91,6 +91,7 @@ class AcadAttemptService
             'CATEGORIZE' => $this->submitCategorize($empresaId, $usuarioId, $exercise, $post),
             'SPELLING' => $this->submitSpelling($empresaId, $usuarioId, $exercise, $post),
             'CLOCK' => $this->submitClock($empresaId, $usuarioId, $exercise, $post),
+            'NUMBER_DRILL' => $this->submitNumberDrill($empresaId, $usuarioId, $exercise, $post),
             default => ['success' => false, 'message' => 'Use the audio upload endpoint for this exercise type.'],
         };
     }
@@ -516,6 +517,65 @@ class AcadAttemptService
             $optionId = (int)$item['id'];
             $given = trim((string)($submitted[(string)$optionId] ?? $submitted[$optionId] ?? ''));
             if (preg_match('/^(\d{1,2}):(\d{2})$/', $given, $m) && ((int)$m[1] * 100 + (int)$m[2]) === (int)$item['blank_index']) {
+                $correctCount++;
+            }
+        }
+
+        $maxScore = (float)$exercise['max_score'];
+        $score = round(($correctCount / $total) * $maxScore, 2);
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s.v');
+
+        $attemptId = $this->repo->insertAttempt([
+            'empresa_id' => $empresaId,
+            'exercise_id' => (int)$exercise['id'],
+            'usuario_id' => $usuarioId,
+            'iniciado_at' => $now,
+            'enviado_at' => $now,
+            'respuesta_texto' => json_encode($submitted, JSON_UNESCAPED_UNICODE),
+            'score' => $score,
+            'calificado_at' => $now,
+            'estado_id' => AcadRepository::ESTADO_AUTO_CALIFICADO,
+        ]);
+
+        return [
+            'success' => true,
+            'message' => $correctCount === $total ? 'All correct!' : "{$correctCount} of {$total} correct.",
+            'attempt_id' => $attemptId,
+            'correct_count' => $correctCount,
+            'total' => $total,
+            'score' => $score,
+            'max_score' => $maxScore,
+        ];
+    }
+
+    /**
+     * "Number drill": extrae solo los dígitos de lo que escribió el
+     * estudiante (tolera "21st", "the 253") y lo compara contra el
+     * blank_index (número correcto) real de cada item. Vacío tras extraer
+     * dígitos cuenta como incorrecto, no como error. Autocalifica al
+     * instante, igual que Spelling/Clock.
+     *
+     * @param array<string, mixed> $exercise
+     */
+    private function submitNumberDrill(int $empresaId, int $usuarioId, array $exercise, array $post): array
+    {
+        $submitted = json_decode((string)($post['answers'] ?? '{}'), true);
+        if (!is_array($submitted)) {
+            $submitted = [];
+        }
+
+        $items = $this->repo->getOptionsByExercise((int)$exercise['id']);
+        $total = count($items);
+        if ($total === 0) {
+            return ['success' => false, 'message' => 'This exercise has no numbers configured yet.'];
+        }
+
+        $correctCount = 0;
+        foreach ($items as $item) {
+            $optionId = (int)$item['id'];
+            $given = (string)($submitted[(string)$optionId] ?? $submitted[$optionId] ?? '');
+            $digits = preg_replace('/\D/', '', $given);
+            if ($digits !== '' && (int)$digits === (int)$item['blank_index']) {
                 $correctCount++;
             }
         }
