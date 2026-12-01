@@ -324,13 +324,12 @@ $celdaClic = static fn (array $filtro, string $titulo, float $valor = 1.0): stri
                                 <p class="field-note">
                                     Solo se pueden marcar las liquidaciones <strong>completas</strong> (todas sus facturas anuladas) y las de <strong>factura de la entidad anulada</strong> (queda viva solo la del paciente). Al anular se marca la liquidación como anulada en SIHOS
                                     (causa 2, con la fecha y hora de la nota); el estado anterior queda en la auditoría. Las demás, con otra factura vigente, no se pueden marcar. La columna «Otra liquidación viva» indica si queda una liquidación que reemplace a la que se anula.
-                                    <button type="button" id="sihosLiquidacionMarcarVisibles" class="auditoria-btn-primary" style="margin-left:8px;">Marcar las visibles</button>
                                     <button type="button" id="sihosLiquidacionAnularBtn" class="auditoria-btn-primary" style="margin-left:8px;" disabled>🚫 Anular liquidaciones en SIHOS (<span id="sihosLiquidacionAnularN">0</span>)</button>
                                 </p>
                             </div>
                         <?php endif; ?>
                         <?php if (!empty($puedeCorregirProfesional)): ?>
-                            <div id="sihosLiquidacionBloqueCorregir">
+                            <div id="sihosLiquidacionBloqueCorregir" style="display:none;">
                             <p class="field-note">
                                 Marque las líneas con profesional inferido (confianza Alta o Media) y use el botón para corregir el profesional (<code>CodiMedi</code>) en SIHOS.
                                 Solo cambia líneas de liquidaciones confirmadas que hoy no tienen profesional o lo tienen un usuario administrativo; el valor anterior queda en la auditoría.
@@ -344,7 +343,7 @@ $celdaClic = static fn (array $filtro, string $titulo, float $valor = 1.0): stri
                         <table id="sihosLiquidacionDetalleTabla" class="seguridad-table" style="width:100%;">
                             <thead>
                                 <tr>
-                                    <?php if (!empty($puedeCorregirProfesional) || !empty($puedeAnularLiquidacion)): ?><th title="Marcar para corregir o anular en SIHOS"></th><?php endif; ?>
+                                    <?php if (!empty($puedeCorregirProfesional) || !empty($puedeAnularLiquidacion)): ?><th title="Marcar para corregir o anular en SIHOS"><input type="checkbox" id="sihosLiquidacionSeleccionarVisibles" style="display:none;" aria-label="Seleccionar todo lo visible"></th><?php endif; ?>
                                     <?php foreach (SihosLiquidacionDetalleService::COLUMNAS_MODAL as $col): ?>
                                         <th><?= htmlspecialchars($col) ?></th>
                                     <?php endforeach; ?>

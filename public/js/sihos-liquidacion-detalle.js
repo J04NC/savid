@@ -19,6 +19,8 @@
         var anular = modal.getAttribute('data-anular') === '1';
         var desfase = (corregir || anular) ? 1 : 0;
         var modoAnular = false; // true cuando el modal se abrió con el filtro de factura anulada
+        var modoCorregir = false; // true cuando se abrió desde la tabla de inferencia (filtro de confianza)
+        var selector = document.getElementById('sihosLiquidacionSeleccionarVisibles'); // casilla del encabezado
         var marcadas = {}; // llave (línea a corregir, o liquidación a anular) => confianza; se conserva entre páginas
         var btnCorregir = document.getElementById('sihosLiquidacionCorregirBtn');
         var btnAnular = document.getElementById('sihosLiquidacionAnularBtn');
@@ -66,7 +68,7 @@
                 columnDefs: [{ targets: [12 + desfase, 13 + desfase], className: 'dt-right' }].concat(desfase ? [{
                     targets: 0, orderable: false, searchable: false, className: 'dt-center',
                     render: function (clave, tipo, fila) {
-                        if (tipo !== 'display' || !clave || (modoAnular ? !anular : !corregir)) { return ''; }
+                        if (tipo !== 'display' || !clave || !(modoAnular ? anular : (modoCorregir && corregir))) { return ''; }
                         var esc = String(clave).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
                         return '<input type="checkbox" class="liq-corregir" data-clave="' + esc + '" data-confianza="' + (modoAnular ? '' : fila[12]) + '"'
                             + (marcadas[clave] ? ' checked' : '') + ' aria-label="Marcar para corregir">';
@@ -108,11 +110,13 @@
             filtrosColumna = {};
             marcadas = {};
             modoAnular = f.anulada !== undefined;
+            modoCorregir = f.confianza !== undefined && !modoAnular;
             var bloqueC = document.getElementById('sihosLiquidacionBloqueCorregir');
             var bloqueA = document.getElementById('sihosLiquidacionBloqueAnular');
             // .hidden solo oculta .modal/.submenu, no un div cualquiera: se usa display.
-            if (bloqueC) { bloqueC.style.display = modoAnular ? 'none' : ''; }
+            if (bloqueC) { bloqueC.style.display = modoCorregir ? '' : 'none'; }
             if (bloqueA) { bloqueA.style.display = modoAnular ? '' : 'none'; }
+            if (selector) { selector.style.display = (modoAnular && anular) || (modoCorregir && corregir) ? '' : 'none'; selector.checked = false; selector.indeterminate = false; }
             actualizarBoton();
             if (resultado) { resultado.textContent = ''; }
             $('#sihosLiquidacionDetalleTabla .liq-filtros-columna input').val('');
@@ -121,6 +125,15 @@
             } else {
                 crearTabla();
             }
+        }
+
+        // Casilla del encabezado: marcada si todas las visibles lo están, a medias si solo algunas.
+        function estadoSelector() {
+            if (!selector) { return; }
+            var $c = $('#sihosLiquidacionDetalleTabla tbody input.liq-corregir');
+            var marcadasVisibles = $c.filter(':checked').length;
+            selector.checked = $c.length > 0 && marcadasVisibles === $c.length;
+            selector.indeterminate = marcadasVisibles > 0 && marcadasVisibles < $c.length;
         }
 
         function actualizarBoton() {
@@ -214,17 +227,21 @@
                 var clave = this.getAttribute('data-clave');
                 if (this.checked) { marcadas[clave] = this.getAttribute('data-confianza'); } else { delete marcadas[clave]; }
                 actualizarBoton();
+                estadoSelector();
             });
             if (btnCorregir) { btnCorregir.addEventListener('click', corregirMarcadas); }
-            if (btnAnular) {
-                btnAnular.addEventListener('click', anularMarcadas);
-                document.getElementById('sihosLiquidacionMarcarVisibles').addEventListener('click', function () {
-                    $('#sihosLiquidacionDetalleTabla input.liq-corregir').each(function () {
-                        this.checked = true;
-                        marcadas[this.getAttribute('data-clave')] = '';
+            if (btnAnular) { btnAnular.addEventListener('click', anularMarcadas); }
+            if (selector) {
+                selector.addEventListener('click', function (e) { e.stopPropagation(); });
+                selector.addEventListener('change', function () {
+                    var marcar = selector.checked;
+                    $('#sihosLiquidacionDetalleTabla tbody input.liq-corregir').each(function () {
+                        this.checked = marcar;
+                        if (marcar) { marcadas[this.getAttribute('data-clave')] = this.getAttribute('data-confianza'); } else { delete marcadas[this.getAttribute('data-clave')]; }
                     });
                     actualizarBoton();
                 });
+                $('#sihosLiquidacionDetalleTabla').on('draw.dt', estadoSelector);
             }
         }
         document.getElementById('sihosLiquidacionDetalleCerrar').addEventListener('click', cerrar);
