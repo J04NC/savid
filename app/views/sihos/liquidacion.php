@@ -320,7 +320,7 @@ $celdaClic = static fn (array $filtro, string $titulo, float $valor = 1.0): stri
                         </p>
                         <p id="sihosLiquidacionDetalleEstado" class="modal-form-alert" aria-live="polite"></p>
                         <?php if (!empty($puedeAnularLiquidacion)): ?>
-                            <div id="sihosLiquidacionBloqueAnular" class="hidden">
+                            <div id="sihosLiquidacionBloqueAnular" style="display:none;">
                                 <p class="field-note">
                                     Solo se pueden marcar las liquidaciones <strong>completas</strong> (todas sus facturas anuladas) y las de <strong>factura de la entidad anulada</strong> (queda viva solo la del paciente). Al anular se marca la liquidación como anulada en SIHOS
                                     (causa 2, con la fecha y hora de la nota); el estado anterior queda en la auditoría. Las demás, con otra factura vigente, no se pueden marcar. La columna «Otra liquidación viva» indica si queda una liquidación que reemplace a la que se anula.

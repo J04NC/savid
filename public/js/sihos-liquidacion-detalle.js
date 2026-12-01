@@ -110,8 +110,9 @@
             modoAnular = f.anulada !== undefined;
             var bloqueC = document.getElementById('sihosLiquidacionBloqueCorregir');
             var bloqueA = document.getElementById('sihosLiquidacionBloqueAnular');
-            if (bloqueC) { bloqueC.classList.toggle('hidden', modoAnular); }
-            if (bloqueA) { bloqueA.classList.toggle('hidden', !modoAnular); }
+            // .hidden solo oculta .modal/.submenu, no un div cualquiera: se usa display.
+            if (bloqueC) { bloqueC.style.display = modoAnular ? 'none' : ''; }
+            if (bloqueA) { bloqueA.style.display = modoAnular ? '' : 'none'; }
             actualizarBoton();
             if (resultado) { resultado.textContent = ''; }
             $('#sihosLiquidacionDetalleTabla .liq-filtros-columna input').val('');
