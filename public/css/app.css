@@ -244,6 +244,10 @@ button:hover{
 .dark-mode{
     background:#0b0b0b;
     color:#fff;
+    /* Para que el navegador dibuje sus propios controles (popup del
+       calendario de <input type="date">, scrollbars, etc.) en variante
+       oscura en vez del blanco por defecto. */
+    color-scheme:dark;
 }
 
 .dark-mode .login-box{
@@ -273,9 +277,21 @@ button:hover{
     color:#1dd1a1;
 }
 
+/* Refuerzo: color-scheme no siempre repinta el ícono del picker de fecha en
+   todos los navegadores/versiones; el ícono por defecto es oscuro y queda
+   casi invisible sobre el fondo oscuro del input. */
+.dark-mode input[type="date"]::-webkit-calendar-picker-indicator,
+.dark-mode input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+.dark-mode input[type="time"]::-webkit-calendar-picker-indicator,
+.dark-mode input[type="month"]::-webkit-calendar-picker-indicator,
+.dark-mode input[type="week"]::-webkit-calendar-picker-indicator{
+    filter:invert(1);
+}
+
 .light-mode{
     background:#f4f4f4;
     color:#111;
+    color-scheme:light;
 }
 
 .light-mode .login-box{
