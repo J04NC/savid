@@ -258,6 +258,16 @@ button:hover{
     color:#fff;
 }
 
+/* El <select> cerrado hereda el fondo/color de arriba, pero el navegador
+   dibuja la lista desplegable de <option> con su propio fondo nativo (blanco
+   en Chrome/Edge sin tema oscuro de sistema). Sin esto, el texto queda
+   blanco sobre blanco e ilegible hasta pasar el mouse. */
+.dark-mode select option,
+.dark-mode select optgroup{
+    background:#181818;
+    color:#fff;
+}
+
 .dark-mode label,
 .dark-mode .btn{
     color:#1dd1a1;
@@ -1786,8 +1796,7 @@ body.dark-mode .crud-empresa-media-aside .crud-upload-btnrow .btn-crud-upload-cl
     color:#fff;
 }
 
-.dark-mode .form-input,
-.dark-mode select{
+.dark-mode .form-input{
     background:#121212;
     color:#fff;
     border:1px solid #333;
